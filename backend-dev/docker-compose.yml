@@ -36,11 +36,12 @@ services:
   # PostgREST — same db, same JWT secret as the former PostGraphile
   # stack (the graphql → postgrest migration is complete).
   # 2026-11-19: v12.2.12 → v16.5, now ahead of ae3 (still v12.2.12).
+  # 2026-12-03: v16.5 → v16.6.
   # v13+ refuses to start when the JWT secret is shorter than 32 chars.
   postgrest:
     container_name: apf_postgrest
     restart: always
-    image: postgrest/postgrest:v16.5
+    image: postgrest/postgrest:v16.6
     networks:
       - network
     expose:
