@@ -260,6 +260,9 @@ export const Karte = ({ mapContainerRef }: KarteProps) => {
           minZoom={0}
           doubleClickZoom={false}
           zoomControl={false}
+          // geoman is in opt-in mode (see DrawControl): only a map created
+          // with this option gets a geoman instance
+          geomanIgnore={false}
           className={`map-container ${styles.mapContainer}`}
         >
           {showBaseLayer && (
