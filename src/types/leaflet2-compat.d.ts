@@ -90,9 +90,21 @@ declare module 'leaflet' {
     rotateMode?: boolean
   }
 
+  // opt-in (Geoman.setOptIn(true), see DrawControl): only layers and maps
+  // created with `geomanIgnore: false` are handled by geoman
+  interface LayerOptions {
+    geomanIgnore?: boolean
+  }
+  interface MapOptions {
+    geomanIgnore?: boolean
+  }
+
   export interface GeomanMapApi {
     addControls(options?: GeomanToolbarOptions): void
     removeControls(): void
+    // the options of the layers geoman draws (styles, and `geomanIgnore`
+    // for the opt-in)
+    setPathOptions(options: object): void
     // customTranslations is deep-merged over the fallback locale
     // (see the fork's buttonTitles)
     setLang(lang: string, customTranslations?: object, fallback?: string): void

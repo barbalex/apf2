@@ -16,13 +16,26 @@ import { treeMapFilterAtom } from '../../../store/index.ts'
 
 const Geoman = (
   geomanModule as unknown as {
-    default: { initialize(): void }
+    default: {
+      initialize(): void
+      setOptIn(enabled: boolean): void
+    }
   }
 ).default
 
 // Registers the init hooks that attach `map.geoman` / `layer.geoman`.
 // Must run before the first map is created (module evaluation time is fine).
 Geoman.initialize()
+
+// Opt-in: without it geoman's global edit and removal modes act on every
+// layer of the map — edit puts a handle on every vertex (with the Gemeinden
+// overlay on that is thousands, and the page freezes), removal deletes any
+// clicked overlay or marker. With opt-in only layers created with
+// `geomanIgnore: false` take part. The filter shape is the only layer these
+// modes are meant for, so it is the only one that opts in: the map (see
+// Karte/index.tsx), the layers geoman draws itself (see setPathOptions) and
+// the shape restored from the filter atom.
+Geoman.setOptIn(true)
 
 // Toggled on the map container while any geoman mode is active so
 // ClickListener can ignore map clicks and CSS can adapt the cursor.
@@ -101,6 +114,10 @@ export const DrawControl = () => {
       removalMode: true,
       rotateMode: false,
     })
+
+    // geoman's finished drawing gets the draw path options, so it has to
+    // opt in through them
+    geoman.setPathOptions({ geomanIgnore: false })
 
     // The fork's removal mode removes geoman-drawn layers, but not layers
     // restored from the filter atom (they are not marked as drawn by
@@ -219,7 +236,7 @@ export const DrawControl = () => {
     const geojsonArg = mapFilter as unknown as ConstructorParameters<
       typeof L.GeoJSON
     >[0]
-    new L.GeoJSON(geojsonArg).eachLayer((layer) => {
+    new L.GeoJSON(geojsonArg, { geomanIgnore: false }).eachLayer((layer) => {
       layer.on('geoman:update', () => persistRef.current?.())
       if (removalModeRef.current) {
         layer.on('click', () => removeShapeRef.current?.())
