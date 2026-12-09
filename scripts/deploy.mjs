@@ -18,6 +18,8 @@ const run = (cmd, args, opts = {}) => {
   }).trim()
 }
 
+const coauthor = 'Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>'
+
 const type = process.argv[2] ?? 'patch'
 if (!['patch', 'minor', 'major'].includes(type)) {
   console.error(`unknown bump type "${type}" — use patch, minor or major`)
@@ -38,7 +40,7 @@ console.log(run('node', [path.join(root, 'scripts/bumpVersion.mjs'), type]))
 // package.json without their lock make npm ci (CI, Vercel) refuse to install
 run('git', ['add', 'package.json', 'package-lock.json'])
 if (run('git', ['diff', '--cached', '--name-only'])) {
-  run('git', ['commit', '-m', 'up version'])
+  run('git', ['commit', '-m', 'up version', '-m', coauthor])
   console.log(`committed: ${run('git', ['log', '-1', '--format=%h %s'])}`)
 } else {
   console.log('no version change to commit')
@@ -67,7 +69,7 @@ const mergeCommit = run('git', [
   '-p',
   'master',
   '-m',
-  "Merge branch 'master' into apflora",
+  `Merge branch 'master' into apflora\n\n${coauthor}`,
 ])
 run('git', ['push', 'origin', `${mergeCommit}:apflora`])
 console.log(`apflora updated: ${mergeCommit} — production deploy triggered`)
