@@ -85,6 +85,7 @@ export const User = () => {
           { id: string; require_new_password_on_next_login: boolean | null }[]
         >(
           `/user?name=eq.${encodeURIComponent(nameToCheck)}&select=id,require_new_password_on_next_login`,
+          { allowAnonymous: true },
         )) ?? []
       const row = rows[0]
       return row ?
@@ -125,10 +126,11 @@ export const User = () => {
       // PostgREST rpc to apflora.login, which signs the JWT in the
       // database. The returned token works on both apis during the
       // PostgREST migration (dual-stack).
-      result = await rpc<LoginResult>('login', {
-        username: nameToUse,
-        pass: passwordToUse,
-      })
+      result = await rpc<LoginResult>(
+        'login',
+        { username: nameToUse, pass: passwordToUse },
+        { allowAnonymous: true },
+      )
     } catch (error) {
       const message = (error as Error).message
       // the server refuses a token until a new password was set (#835).
@@ -161,6 +163,7 @@ export const User = () => {
       const rows =
         (await apiFetch<{ id: string }[]>(
           `/user?name=eq.${encodeURIComponent(nameToUse)}&select=id`,
+          { allowAnonymous: true },
         )) ?? []
       userId = rows[0]?.id ?? null
     } catch (error) {
@@ -233,11 +236,11 @@ export const User = () => {
     const oldPass = oldPasswordInput.current?.value
 
     try {
-      await rpc('set_password', {
-        p_username: name,
-        p_new_pass: value,
-        p_old_pass: oldPass ?? null,
-      })
+      await rpc(
+        'set_password',
+        { p_username: name, p_new_pass: value, p_old_pass: oldPass ?? null },
+        { allowAnonymous: true },
+      )
     } catch (error) {
       // the rpc throws an ApiError with the PostgREST error body:
       // the server message is on the error itself
