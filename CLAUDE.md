@@ -105,7 +105,7 @@ The "second tree" (`tree2`) is an in-app pane: the app's `/Daten` route tree ren
 
 ### Auth flow
 
-Login calls the `login` rpc in [src/components/User.tsx](src/components/User.tsx) (signs the JWT in the database); the returned JWT is stored in `userAtom` (`{ name, token, id }`). `api.ts`'s `authHeaders` injects and validates the token's `exp` on every request. Logout ([src/modules/logout.ts](src/modules/logout.ts)) reloads the window.
+Login calls the `login` rpc in [src/components/User.tsx](src/components/User.tsx) (signs the JWT in the database); the returned JWT is stored in `userAtom` (`{ name, token, id }`). `api.ts` rejects protected requests locally with status 401 if the token is missing or expired. Only the login and password setup flow opts in to unauthenticated requests with `allowAnonymous: true`. Logout ([src/modules/logout.ts](src/modules/logout.ts)) reloads the window.
 
 Uploadcare uploads are signed server-side: the `Uploader` component ([src/components/shared/Uploader/index.tsx](src/components/shared/Uploader/index.tsx)) resolves signatures via the `upload_signature` rpc, backed by `apflora.upload_signature()` — EXECUTE is granted only to the roles that may create file records (`apflora_freiwillig`, `apflora_ap_writer`, `apflora_manager`), not to readers or anon. The secret lives in the `app.uploadcare_secret` database setting — never compute signatures in the client.
 

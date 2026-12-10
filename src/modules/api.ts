@@ -50,17 +50,19 @@ const logoutDeadSession = () => {
   if (store.get(userTokenAtom)) store.set(removeUserAtom)
 }
 
-// headers with the login token attached. An expired or malformed token
-// logs the session out (Anmeldung) and is not sent.
-const authHeaders = () => {
+const authHeaders = (allowAnonymous = false) => {
   const headers = new Headers()
   const token = store.get(userTokenAtom)
-  if (token) {
-    if (isTokenExpired(token)) {
-      logoutDeadSession()
-    } else {
-      headers.set('authorization', `Bearer ${token}`)
-    }
+  if (token && !isTokenExpired(token)) {
+    headers.set('authorization', `Bearer ${token}`)
+    return headers
+  }
+  if (token) logoutDeadSession()
+  // Sibling requests may already see a null token after the first logs out.
+  if (!allowAnonymous) {
+    const error = new ApiError('Bitte melden Sie sich an.')
+    error.status = 401
+    throw error
   }
   return headers
 }
@@ -89,6 +91,7 @@ export interface ApiFetchOptions {
   method?: string
   headers?: Record<string, string>
   body?: string
+  allowAnonymous?: boolean
 }
 
 /**
@@ -99,9 +102,9 @@ export interface ApiFetchOptions {
  */
 export const apiFetch = async <T = unknown>(
   path: string,
-  options: ApiFetchOptions = {},
+  { allowAnonymous, ...options }: ApiFetchOptions = {},
 ): Promise<T | null> => {
-  const headers = authHeaders()
+  const headers = authHeaders(allowAnonymous)
   const method = options.method?.toUpperCase() ?? 'GET'
   // mutations return no body by default: rls often hides the affected
   // rows, and an empty 2xx body would fail JSON parsing.
@@ -163,7 +166,7 @@ export const apiUpdateByVariables = (
   return apiUpdate(dbTable, id, body)
 }
 
-// call a db function, e.g. rpc('login', { username, pass })
+// call a db function through PostgREST
 export const rpc = <T = unknown>(
   fn: string,
   args?: Record<string, unknown>,
