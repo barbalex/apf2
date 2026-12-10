@@ -9,6 +9,8 @@ lets try implementing react-leaflet beta 1: https://github.com/PaulLeCam/react-l
 
 ---
 
+When react-leaflet v6 (actively developed against beta.2 on the next branch) is published, you can drop the override, the patch script, and the shim in one go.
+
 ---
 
 ---
@@ -36,7 +38,5 @@ The rare full disaster rehearsal — restoring globals + .env from the meta bund
 ---
 
 ---
-
-When react-leaflet v6 (actively developed against beta.2 on the next branch) is published, you can drop the override, the patch script, and the shim in one go.
 
 ---
