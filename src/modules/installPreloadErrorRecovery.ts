@@ -75,7 +75,12 @@ const recover = async (messagesCss: boolean) => {
     startedAt: fresh ? Date.now() : startedAt,
   }
   localStorage.setItem(KEY, JSON.stringify(next))
-  await dropCachesAndWorker()
+  try {
+    await dropCachesAndWorker()
+  } catch (error) {
+    console.warn('Cannot clear app caches before preload recovery', error)
+    void reportError('manual', error)
+  }
   if (messagesCss) {
     try {
       sessionStorage.setItem(MESSAGES_KEY, String(Date.now()))

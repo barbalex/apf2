@@ -6,6 +6,7 @@ This directory contains tests migrated from Cypress to Playwright.
 
 - `auth/` - Authentication and login tests (run without authenticated state)
 - `forms/` - Form validation and data entry tests (run with authenticated state)
+- `version-check/` - Update failure/retry tests (local-only, no authentication or backend needed)
 
 ## Running Tests
 
@@ -18,6 +19,9 @@ npx playwright test --ui
 
 # Run specific test file
 npx playwright test tests/forms/population.spec.ts
+
+# Update recovery, without login setup
+npx playwright test tests/version-check/update.spec.ts --project=chromium --no-deps
 
 # Run tests in a specific browser
 npx playwright test --project=chromium
