@@ -14,6 +14,8 @@ const fetchMock = vi.fn((_url: string, _init: RequestInit) =>
 )
 
 const addEventListenerMock = vi.fn()
+const browserUserAgent =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36'
 
 beforeEach(() => {
   fetchMock.mockClear()
@@ -24,7 +26,10 @@ beforeEach(() => {
     location: { pathname: '/Daten/Projekte', search: '' },
     addEventListener: addEventListenerMock,
   })
-  vi.stubGlobal('navigator', { userAgent: 'vitest' })
+  vi.stubGlobal('navigator', {
+    userAgent: browserUserAgent,
+    webdriver: false,
+  })
 })
 
 afterEach(() => {
@@ -53,7 +58,7 @@ describe('errorTelemetry', () => {
     expect(body.release).toBe('0.0.0-test')
     expect(body.url).toBe('/Daten/Projekte')
     // created_at is stamped server-side, user_agent is snake_case on the wire
-    expect(body.user_agent).toBe('vitest')
+    expect(body.user_agent).toBe(browserUserAgent)
     expect(body.timestamp).toBeUndefined()
   })
 
@@ -63,6 +68,35 @@ describe('errorTelemetry', () => {
 
     await reportError('manual', new Error('boom'))
 
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    {
+      name: 'WebDriver automation with a normal browser user agent',
+      webdriver: true,
+      userAgent: browserUserAgent,
+    },
+    {
+      name: 'HeadlessChrome without the WebDriver flag',
+      webdriver: false,
+      userAgent: browserUserAgent.replace('Chrome/', 'HeadlessChrome/'),
+    },
+  ])('does not install handlers or send reports for $name', async (browser) => {
+    vi.stubGlobal('navigator', browser)
+    const { installErrorTelemetry, reportError } = await loadModule()
+
+    installErrorTelemetry()
+    for (const kind of [
+      'window.error',
+      'unhandledrejection',
+      'boundary',
+      'manual',
+    ] as const) {
+      await reportError(kind, new Error('automated test error'))
+    }
+
+    expect(addEventListenerMock).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

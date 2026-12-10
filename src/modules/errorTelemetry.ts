@@ -1,7 +1,8 @@
 // opt-in client error telemetry for self-hosted collectors (Sentry,
 // GlitchTip, or a simple PostgREST RPC). Privacy by default: unless
 // VITE_ERROR_TELEMETRY_URL is set at build time, every function here is a
-// no-op and nothing leaves the browser.
+// no-op and nothing leaves the browser. Automated browsers are excluded
+// even when a local test runs a production build with the endpoint set.
 //
 // Payload discipline — send only what is needed to reproduce an error:
 // message, stack, url (path + search), user agent, release. No user id, no
@@ -12,6 +13,9 @@
 declare const __APP_VERSION__: string
 
 const endpoint = import.meta.env.VITE_ERROR_TELEMETRY_URL as string | undefined
+
+const isAutomatedBrowser = () =>
+  navigator.webdriver === true || /\bHeadlessChrome\//.test(navigator.userAgent)
 
 // browser noise that reaches window as an error event but has no app
 // impact: Chrome emits these from its ResizeObserver loop detector and
@@ -74,7 +78,7 @@ const buildEvent = (
 }
 
 export const reportError = (kind: ErrorKind, error: unknown): Promise<void> => {
-  if (!endpoint) return Promise.resolve()
+  if (!endpoint || isAutomatedBrowser()) return Promise.resolve()
 
   const event = buildEvent(kind, error)
   if (!event) return Promise.resolve()
@@ -107,7 +111,7 @@ export const reportError = (kind: ErrorKind, error: unknown): Promise<void> => {
 
 // install global handlers. Called once from main.tsx
 export const installErrorTelemetry = () => {
-  if (!endpoint) return
+  if (!endpoint || isAutomatedBrowser()) return
 
   window.addEventListener('error', (event) => {
     void reportError('window.error', event.error ?? event.message)
