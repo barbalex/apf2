@@ -2,9 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 // like the telemetry tests: the module touches window/localStorage only
 // inside its functions — tests load a fresh instance per case with the
-// browser globals replaced. dropCachesAndWorker's caches/serviceWorker
-// access throws (ReferenceError) in node and is caught, so no stubbing
-// needed there.
+// browser globals replaced.
 const loadModule = async () => {
   vi.resetModules()
   return await import('./installPreloadErrorRecovery.ts')

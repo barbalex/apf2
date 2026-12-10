@@ -1,18 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useAtomValue } from 'jotai'
 import Button from '@mui/material/Button'
 import LinearProgress from '@mui/material/LinearProgress'
 
 import { isPrintAtom } from '../../store/index.ts'
 import { version as appVersion } from '../../../package.json'
-import { dropCachesAndWorker } from '../../modules/dropCachesAndWorker.ts'
+import {
+  isAppUpdateRunning,
+  reloadAfterUpdate,
+} from '../../modules/reloadAfterUpdate.ts'
+import { reportError } from '../../modules/errorTelemetry.ts'
 
 import styles from './index.module.css'
 
 const DISMISSED_KEY = 'versionCheckDismissedVersion'
 const UPDATE_PENDING_KEY = 'versionCheckUpdatePending'
 const RECHECK_INTERVAL_MS = 15 * 60 * 1000
-// the update handshake gives up after this many extra reloads or this
+// the update handshake gives up after this many reloads or this
 // much time — a stubborn service worker must not be able to trap the
 // app in a reload loop
 const MAX_UPDATE_ATTEMPTS = 3
@@ -45,6 +49,19 @@ const writePendingUpdate = (pending: PendingUpdate) => {
   localStorage.setItem(UPDATE_PENDING_KEY, JSON.stringify(pending))
 }
 
+const clearPendingUpdate = () => {
+  try {
+    localStorage.removeItem(UPDATE_PENDING_KEY)
+  } catch (error) {
+    console.warn('Cannot clear pending app update', error)
+  }
+}
+
+const reportUpdateError = (error: unknown) => {
+  console.error('App update failed', error)
+  void reportError('manual', error)
+}
+
 // true while a started update still needs this bundle to act on it:
 // the running bundle is not the target yet and the handshake has
 // neither exhausted its attempts nor timed out
@@ -62,17 +79,11 @@ const isUpdateInFlight = (pending: PendingUpdate | null): boolean =>
  * cache-clearing reload. Stale clients otherwise fail silently, e.g.
  * calls to long-removed api endpoints (#836).
  *
- * The cleanup must complete before the reload: the worker controls
- * the navigation until its unregistration resolved, and a reload
- * racing the cleanup was served a stale index.html whose hashed
- * chunks were already gone from the dying precache and the server —
- * the module then failed on the text/html index.html fallback and
- * the handshake in this bundle could never run. The updating banner
- * covers the wait (deleting the precache takes a moment); if a
- * reload still lands on a stale bundle (older deployments fired the
- * reload immediately), the started bundle finishes the cleanup and
- * reloads again. The handshake state survives reloads in
- * localStorage and gives up after MAX_UPDATE_ATTEMPTS.
+ * Cleanup and navigation have watchdogs: a failed navigation can leave
+ * this document alive without mounting a new bundle. Retry once, then
+ * show an actionable error instead of an endless progress bar. If the
+ * navigation succeeds but still loads a stale bundle, the persisted
+ * handshake resumes, bounded by MAX_UPDATE_ATTEMPTS.
  *
  * A dismissed banner only hides it for as long as this bundle runs —
  * stale clients also degrade the shared api for everyone (#836, #837),
@@ -85,58 +96,102 @@ export const VersionCheck = () => {
   // route-aware useIsPrint hook cannot be used; the banner itself is
   // hidden on paper via @media print
   const isPrint = useAtomValue(isPrintAtom)
-  const [availableVersion, setAvailableVersion] = useState<string | null>(null)
+  const [initialPending] = useState(readPendingUpdate)
+  const [availableVersion, setAvailableVersion] = useState<string | null>(
+    initialPending && initialPending.target !== appVersion ?
+      initialPending.target
+    : null,
+  )
   const pendingVersionRef = useRef<string | null>(null)
+  const cancelReloadRef = useRef<(() => void) | null>(null)
+  const [updateFailed, setUpdateFailed] = useState(
+    () =>
+      initialPending !== null &&
+      initialPending.target !== appVersion &&
+      !isUpdateInFlight(initialPending),
+  )
+  const updateFailedRef = useRef(updateFailed)
   // "später" hides the banner for as long as this bundle runs; the next
   // version starts fresh
   const [dismissed, setDismissed] = useState(
-    () => localStorage.getItem(DISMISSED_KEY) === appVersion,
+    () => !updateFailed && localStorage.getItem(DISMISSED_KEY) === appVersion,
   )
   // an update started by this or a previous (stale) bundle is in
   // flight; carried across reloads via localStorage
   const [updating, setUpdating] = useState(() =>
-    isUpdateInFlight(readPendingUpdate()),
+    isUpdateInFlight(initialPending),
   )
 
-  const update = async (target: string) => {
-    // mark the update as in flight before anything async: this context
-    // dies with the reload and the next bundle must be able to tell
-    // whether it is the target already or still stale
-    writePendingUpdate({ target, attempts: 0, startedAt: Date.now() })
+  const onUpdateError = (error: unknown) => {
+    reportUpdateError(error)
+    cancelReloadRef.current = null
+    updateFailedRef.current = true
+    setUpdateFailed(true)
+    setUpdating(false)
+    setDismissed(false)
+    clearPendingUpdate()
+  }
+
+  const resumeUpdate = (pending: PendingUpdate) => {
+    cancelReloadRef.current = reloadAfterUpdate({
+      beforeReload: () => {
+        if (!isUpdateInFlight(pending)) {
+          throw new Error('App update: reload limit reached')
+        }
+        pending = { ...pending, attempts: pending.attempts + 1 }
+        writePendingUpdate(pending)
+      },
+      onError: onUpdateError,
+    })
+  }
+
+  const update = (target: string) => {
+    if (isAppUpdateRunning()) return
+    const pending = { target, attempts: 0, startedAt: Date.now() }
     setUpdating(true)
-    // the cleanup must complete before the reload: reloading while
-    // the dying worker still controlled the navigation served a
-    // stale index.html whose hashed chunks no longer existed — the
-    // module failed on the index.html fallback and this bundle could
-    // not run its recovery. The updating banner covers the wait.
-    await dropCachesAndWorker()
-    window.location.reload()
+    setUpdateFailed(false)
+    updateFailedRef.current = false
+    try {
+      writePendingUpdate(pending)
+      resumeUpdate(pending)
+    } catch (error) {
+      onUpdateError(error)
+    }
   }
 
   // finish an update a previous bundle started: either the reload
   // already landed on the target bundle (or the handshake gave up) —
   // only the flag needs dropping — or this bundle is still stale and
   // the interrupted cleanup is completed before reloading again
-  useEffect(() => {
+  const resumePendingUpdate = useEffectEvent(() => {
     const pending = readPendingUpdate()
-    if (!pending) return
-    if (!isUpdateInFlight(pending)) {
-      localStorage.removeItem(UPDATE_PENDING_KEY)
-      return
+    if (pending) {
+      if (pending.target === appVersion) {
+        clearPendingUpdate()
+      } else {
+        if (isUpdateInFlight(pending)) {
+          resumeUpdate(pending)
+        } else {
+          reportUpdateError(new Error('App update: reload limit reached'))
+          clearPendingUpdate()
+        }
+      }
     }
-    writePendingUpdate({ ...pending, attempts: pending.attempts + 1 })
-    let active = true
-    void (async () => {
-      // the reload may have cut the previous bundle's background
-      // cleanup short: make sure the precache and worker are really
-      // gone before reloading again
-      await dropCachesAndWorker()
-      if (active) window.location.reload()
-    })()
+  })
+
+  useEffect(() => {
+    resumePendingUpdate()
     return () => {
-      active = false
+      cancelReloadRef.current?.()
+      cancelReloadRef.current = null
     }
   }, [])
+
+  const updateOnHidden = useEffectEvent(() => {
+    if (pendingVersionRef.current && !updateFailedRef.current) {
+      update(pendingVersionRef.current)
+    }
+  })
 
   useEffect(() => {
     let active = true
@@ -159,8 +214,8 @@ export const VersionCheck = () => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
         void check()
-      } else if (pendingVersionRef.current) {
-        void update(pendingVersionRef.current)
+      } else {
+        updateOnHidden()
       }
     }
     document.addEventListener('visibilitychange', onVisible)
@@ -196,7 +251,10 @@ export const VersionCheck = () => {
       role="alert"
     >
       <div className={styles.text}>
-        {`Eine neue Version (${availableVersion}) von apflora ist verfügbar. Die laufende Version (${appVersion}) ist veraltet und kann Fehler verursachen.`}
+        {updateFailed ?
+          'Die App konnte nicht aktualisiert werden. Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.'
+        : `Eine neue Version (${availableVersion}) von apflora ist verfügbar. Die laufende Version (${appVersion}) ist veraltet und kann Fehler verursachen.`
+        }
       </div>
       <div className={styles.actions}>
         <Button
@@ -204,10 +262,10 @@ export const VersionCheck = () => {
           variant="outlined"
           size="small"
           onClick={() => {
-            void update(availableVersion)
+            update(availableVersion)
           }}
         >
-          App aktualisieren
+          {updateFailed ? 'Erneut versuchen' : 'App aktualisieren'}
         </Button>
         <Button
           className={styles.button}
