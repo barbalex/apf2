@@ -1,6 +1,6 @@
 import { apiUpdateByVariables } from '../../../../../modules/api.ts'
 import { reportError } from '../../../../../modules/errorTelemetry.ts'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useSetAtom } from 'jotai'
 import { Marker as LeafletMarker, Popup } from 'react-leaflet'
 import { format } from 'date-fns/format'
 import { isValid } from 'date-fns/isValid'
@@ -12,9 +12,9 @@ import type { LeafletEvent, Marker as LeafletMarkerType } from 'leaflet'
 
 import {
   addNotificationAtom,
-  assigningBeobAtom,
   setTreeLastTouchedNodeAtom,
 } from '../../../../../store/index.ts'
+import { useAssigningBeob } from '../../useAssigningBeob.ts'
 import { beobIconString } from './beobIconString.ts'
 import { beobIconAbsenzString } from './beobIconAbsenzString.ts'
 import { beobIconHighlightedString } from './beobIconHighlightedString.ts'
@@ -71,7 +71,7 @@ export const Marker = ({ beob }: MarkerProps) => {
   const navigate = useNavigate()
   const { search } = useLocation()
 
-  const assigningBeob = useAtomValue(assigningBeobAtom)
+  const assigningBeob = useAssigningBeob()
   const setTreeLastTouchedNode = useSetAtom(setTreeLastTouchedNodeAtom)
   const addNotification = useSetAtom(addNotificationAtom)
 
