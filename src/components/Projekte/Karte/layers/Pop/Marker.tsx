@@ -101,6 +101,12 @@ export const Marker = ({
 
   const iconHtml = getIconHtml({ isHighlighted, pop, popIconName })
 
+  // the ap the links point at is the pop's own: with apf layers shown
+  // for several aps the route has no apId (the map spans aps) — built
+  // from the route the url read /Arten/undefined/… and the api rejected
+  // the "uuid"
+  const markerApId = pop.apByApId?.id ?? apId
+
   const [projekteTabs, setProjekteTabs] = useProjekteTabs()
   const openPopInTree2 = () =>
     openTree2WithActiveNodeArray({
@@ -108,7 +114,7 @@ export const Marker = ({
         'Projekte',
         projId,
         'Arten',
-        apId,
+        markerApId,
         'Populationen',
         pop.id,
         // route params are present for map markers
@@ -119,7 +125,7 @@ export const Marker = ({
     })
 
   const openPopInTab = () => {
-    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${apId}/Populationen/${
+    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${markerApId}/Populationen/${
       pop.id
     }`
     if (window.matchMedia('(display-mode: standalone)').matches) {
@@ -170,6 +176,8 @@ export const Marker = ({
             variant="text"
             color="inherit"
             onClick={openPopInTab}
+            // a pop without ap (and no route apId) has no form to open
+            disabled={!markerApId}
             fullWidth
             className={styles.button}
           >
@@ -180,6 +188,7 @@ export const Marker = ({
             variant="text"
             color="inherit"
             onClick={openPopInTree2}
+            disabled={!markerApId}
             fullWidth
             className={styles.button}
           >

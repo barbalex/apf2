@@ -26,6 +26,7 @@ import { openTree2WithActiveNodeArray } from '../../../../../modules/openTree2Wi
 import { Data } from '../BeobData/index.tsx'
 
 import type {
+  ApId,
   BeobId,
   AeTaxonomiesId,
 } from '../../../../../models/apflora/index.ts'
@@ -46,6 +47,8 @@ export interface BeobNichtBeurteiltNode {
     id: AeTaxonomiesId
     artname: string | null
   } | null
+  /** the route's apId, else an ap listing the taxon (see getApIdByTaxonId) */
+  apId: ApId | null
 }
 
 interface MarkerProps {
@@ -172,6 +175,12 @@ export const Marker = ({ beob }: MarkerProps) => {
     }
   }
 
+  // the ap the links point at: with apf layers shown for several aps the
+  // route has no apId (the map spans aps) and the layer resolved one —
+  // built from the route the url read /Arten/undefined/… and the api
+  // rejected the "uuid"
+  const markerApId = beob.apId ?? apId
+
   const [projekteTabs, setProjekteTabs] = useProjekteTabs()
   const openBeobInTree2 = () =>
     openTree2WithActiveNodeArray({
@@ -179,7 +188,7 @@ export const Marker = ({ beob }: MarkerProps) => {
         'Projekte',
         projId ?? '',
         'Arten',
-        apId ?? '',
+        markerApId ?? '',
         'nicht-beurteilte-Beobachtungen',
         beob.id,
       ],
@@ -189,7 +198,7 @@ export const Marker = ({ beob }: MarkerProps) => {
     })
 
   const openBeobInTab = () => {
-    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${apId}/nicht-beurteilte-Beobachtungen/${
+    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${markerApId}/nicht-beurteilte-Beobachtungen/${
       beob.id
     }`
     if (window.matchMedia('(display-mode: standalone)').matches) {
@@ -220,11 +229,13 @@ export const Marker = ({ beob }: MarkerProps) => {
               'de-ch',
             )} / ${beob.lv95Y?.toLocaleString('de-ch')}`}
           </div>
+          {/* without an ap (and no route apId) there is no form to open */}
           <Button
             size="small"
             variant="text"
             onClick={openBeobInTab}
             color="inherit"
+            disabled={!markerApId}
             fullWidth
             className={styles.button}
           >
@@ -236,6 +247,7 @@ export const Marker = ({ beob }: MarkerProps) => {
             onClick={openBeobInTree2}
             color="inherit"
             fullWidth
+            disabled={!markerApId}
             className={styles.button}
           >
             Formular in Navigationsbaum 2 öffnen
