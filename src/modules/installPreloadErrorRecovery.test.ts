@@ -12,13 +12,12 @@ const addEventListenerMock = vi.fn()
 const reloadMock = vi.fn()
 const reportError = vi.hoisted(() => vi.fn())
 vi.mock('./errorTelemetry.ts', () => ({ reportError }))
-const messagesError = new Error(
-  'Unable to preload CSS for https://apflora.ch/assets/Messages-CvdVKxop.css',
-)
+const cleanup = vi.hoisted(() => vi.fn<() => Promise<void>>())
+vi.mock('./dropCachesAndWorker.ts', () => ({ dropCachesAndWorker: cleanup }))
 
-const firePreloadError = async (payload?: Error) => {
+const firePreloadError = async () => {
   const handler = addEventListenerMock.mock.calls.at(-1)?.[1]
-  handler({ payload })
+  handler({})
   // recover() is fire-and-forget from the listener: let it settle
   await new Promise((resolve) => setTimeout(resolve, 0))
 }
@@ -27,12 +26,8 @@ beforeEach(() => {
   addEventListenerMock.mockClear()
   reloadMock.mockClear()
   reportError.mockClear()
-  const session = new Map<string, string>()
-  vi.stubGlobal('sessionStorage', {
-    getItem: (key: string) => session.get(key) ?? null,
-    setItem: (key: string, value: string) => session.set(key, value),
-    removeItem: (key: string) => session.delete(key),
-  })
+  cleanup.mockReset()
+  cleanup.mockResolvedValue()
   localStorage.clear()
   vi.stubGlobal('window', {
     addEventListener: addEventListenerMock,
@@ -41,45 +36,12 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.resetModules()
 })
 
 describe('installPreloadErrorRecovery', () => {
-  it('only confirms a Messages CSS recovery once, on a mount after reload', async () => {
-    const first = await loadModule()
-    first.installPreloadErrorRecovery()
-    await firePreloadError(messagesError)
-    first.reportMessagesCssRecovery()
-    expect(reportError).not.toHaveBeenCalled()
-
-    const next = await loadModule()
-    next.installPreloadErrorRecovery()
-    expect(reportError).not.toHaveBeenCalled()
-    next.reportMessagesCssRecovery()
-    next.reportMessagesCssRecovery()
-    expect(reportError.mock.calls).toEqual([
-      ['manual', 'Messages CSS recovery: component mounted after reload'],
-    ])
-  })
-
-  it('does not count another chunk or an expired marker as a recovery', async () => {
-    const first = await loadModule()
-    first.installPreloadErrorRecovery()
-    await firePreloadError(
-      new Error('Unable to preload CSS for /assets/Other-123.css'),
-    )
-    const next = await loadModule()
-    next.installPreloadErrorRecovery()
-    next.reportMessagesCssRecovery()
-    await firePreloadError(messagesError)
-    const last = await loadModule()
-    last.installPreloadErrorRecovery()
-    vi.spyOn(Date, 'now').mockReturnValueOnce(Date.now() + 6 * 60 * 1000)
-    last.reportMessagesCssRecovery()
-    expect(reportError).not.toHaveBeenCalled()
-  })
-
   it('reloads on the first vite:preloadError', async () => {
     const { installPreloadErrorRecovery } = await loadModule()
 
@@ -97,12 +59,25 @@ describe('installPreloadErrorRecovery', () => {
     const { installPreloadErrorRecovery } = await loadModule()
 
     installPreloadErrorRecovery()
-    for (let i = 0; i < 4; i++) await firePreloadError(messagesError)
+    for (let i = 0; i < 4; i++) await firePreloadError()
 
     expect(reloadMock).toHaveBeenCalledTimes(3)
+    // giving up is silent: the error that caused it is what gets reported
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('reports a failed cache cleanup and reloads anyway', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    cleanup.mockRejectedValueOnce(new Error('caches locked'))
+    const { installPreloadErrorRecovery } = await loadModule()
+
+    installPreloadErrorRecovery()
+    await firePreloadError()
+
     expect(reportError.mock.calls).toEqual([
-      ['manual', 'Messages CSS recovery: reload limit reached'],
+      ['manual', new Error('caches locked')],
     ])
+    expect(reloadMock).toHaveBeenCalledTimes(1)
   })
 
   it('starts fresh after the attempt window expired', async () => {

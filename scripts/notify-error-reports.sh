@@ -38,8 +38,7 @@ ROW=$($PSQL -F '|' -c "
          coalesce((array_agg(left(message, 120) order by created_at desc))[1], ''),
          coalesce((array_agg(coalesce(release, '?') order by created_at desc))[1], '?')
     from apflora.error_report
-   where created_at > '$LAST'
-     and not (kind = 'manual' and message = 'Messages CSS recovery: component mounted after reload')")
+   where created_at > '$LAST'")
 COUNT=${ROW%%|*}
 REST=${ROW#*|}
 WATERMARK=${REST%%|*}

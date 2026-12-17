@@ -1,6 +1,4 @@
 import { apiFetch, apiInsert } from '../../modules/api.ts'
-import { useEffect } from 'react'
-import { reportMessagesCssRecovery } from '../../modules/installPreloadErrorRecovery.ts'
 import { v7 as uuidv7 } from 'uuid'
 import Dialog, { type DialogProps } from '@mui/material/Dialog'
 import DialogTitle from '@mui/material/DialogTitle'
@@ -63,7 +61,6 @@ const aYearAgo = getAYearAgo()
 
 export const Messages = () => {
   const userName = useAtomValue(userNameAtom)
-  useEffect(reportMessagesCssRecovery, [])
 
   // DO NOT use aYearAgo in queryKey, because it changes every second
   // this causes the query to refetch all the time!

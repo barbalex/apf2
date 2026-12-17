@@ -201,18 +201,13 @@ version is surfaced to stale PWA clients via `version.json`.
 
 Client errors are collected in the `apflora.error_report` table
 (anon insert-only, manager-readable — see CLAUDE.md). Automated browsers
-(`navigator.webdriver` or a `HeadlessChrome` user agent) neither install the
-global error handlers nor send direct reports, even with the production
-collector configured. This client-side safeguard prevents accidental test
-reports; it does not restrict direct access to the collector.
+and crawlers (`navigator.webdriver`, a `HeadlessChrome` or a crawler user
+agent) neither install the global error handlers nor send direct reports,
+even with the production collector configured. This client-side safeguard
+prevents accidental test reports; it does not restrict direct access to
+the collector.
 
-New reports trigger a phone notification, except for the informational `manual` report
-`Messages CSS recovery: component mounted after reload`. That row confirms
-the messages component mounted in the same tab within five minutes of a
-reload triggered by its stylesheet failing to load on a project page. `Messages CSS recovery:
-reload limit reached` means automatic reload was skipped by the existing
-retry cap. No outcome row is inconclusive (for example, the tab may have
-closed). Copy the updated notifier to the VM to exclude success notifications.
+New reports trigger a phone notification:
 
 - `/root/apf/error-notify.sh` on the VM (repo copy:
   [scripts/notify-error-reports.sh](scripts/notify-error-reports.sh))
