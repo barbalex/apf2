@@ -99,6 +99,11 @@ export const Marker = ({
   const iconHtml = getIconHtml({ isHighlighted, tpop, tpopIconName })
 
   const popId = tpop?.popByPopId?.id ?? ''
+  // the ap the links point at is the tpop's own: with apf layers shown
+  // for several aps the route has no apId (the map spans aps) — built
+  // from the route the url read /Arten/undefined/… and the api rejected
+  // the "uuid"
+  const markerApId = tpop?.popByPopId?.apByApId?.id ?? apId
 
   const [projekteTabs, setProjekteTabs] = useProjekteTabs()
   const openTpopInTree2 = () =>
@@ -107,7 +112,7 @@ export const Marker = ({
         'Projekte',
         projId,
         'Arten',
-        apId,
+        markerApId,
         'Populationen',
         popId,
         'Teil-Populationen',
@@ -120,7 +125,7 @@ export const Marker = ({
     })
 
   const openTpopInTab = () => {
-    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${apId}/Populationen/${popId}/Teil-Populationen/${
+    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${markerApId}/Populationen/${popId}/Teil-Populationen/${
       tpop.id
     }`
     if (window.matchMedia('(display-mode: standalone)').matches) {
@@ -179,6 +184,8 @@ export const Marker = ({
             variant="text"
             color="inherit"
             onClick={openTpopInTab}
+            // a tpop without ap (and no route apId) has no form to open
+            disabled={!markerApId}
             fullWidth
             className={styles.button}
           >
@@ -189,6 +196,7 @@ export const Marker = ({
             variant="text"
             color="inherit"
             onClick={openTpopInTree2}
+            disabled={!markerApId}
             fullWidth
             className={styles.button}
           >

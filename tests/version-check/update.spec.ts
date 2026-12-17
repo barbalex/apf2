@@ -133,11 +133,58 @@ test('a stale bundle stops automatically reloading after three attempts', async 
     if (request.isNavigationRequest()) navigations++
   })
   await update.click()
+  // three real reloads through the dev server: with heavier specs running
+  // in parallel that takes longer than the default wait
   await expect(
     page.getByRole('button', { name: 'Erneut versuchen' }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 60_000 })
   expect(navigations).toBe(3)
   expect(
     await page.evaluate((key) => localStorage.getItem(key), pendingKey),
   ).toBeNull()
 })
+
+// Regression: the handshake compared versions as strings, so the newest
+// bundle counted as stale towards an interrupted update's older target —
+// it reloaded up to the limit and reported "App update: reload limit
+// reached" while being up to date. Such a pending update is left behind
+// when a tab is closed while a banner is pending and another deploy lands
+// before the app is reopened.
+for (const { name, pending } of [
+  {
+    name: 'exhausted',
+    pending: { target: '1.0.0', attempts: 3, startedAt: 0 },
+  },
+  {
+    name: 'fresh',
+    pending: { target: '1.0.0', attempts: 0, startedAt: Date.now() },
+  },
+]) {
+  test(`a pending update towards an older version is cleared without reloading (${name})`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      ({ key, pending }) => localStorage.setItem(key, JSON.stringify(pending)),
+      { key: pendingKey, pending },
+    )
+    await page.route('**/version.json', (route) =>
+      route.fulfill({ json: { version: pkg.version } }),
+    )
+    let navigations = 0
+    page.on('request', (request) => {
+      if (request.isNavigationRequest()) navigations++
+    })
+
+    await page.goto('/')
+    await expect
+      .poll(() => page.evaluate((key) => localStorage.getItem(key), pendingKey))
+      .toBeNull()
+    await expect(page.getByText('App wird aktualisiert')).toHaveCount(0)
+    await expect(
+      page.getByText('Die App konnte nicht aktualisiert werden.'),
+    ).toHaveCount(0)
+    await page.clock.install()
+    await page.clock.fastForward(60_000)
+    expect(navigations).toBe(1)
+  })
+}

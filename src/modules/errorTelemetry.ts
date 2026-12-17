@@ -1,8 +1,9 @@
 // opt-in client error telemetry for self-hosted collectors (Sentry,
 // GlitchTip, or a simple PostgREST RPC). Privacy by default: unless
 // VITE_ERROR_TELEMETRY_URL is set at build time, every function here is a
-// no-op and nothing leaves the browser. Automated browsers are excluded
-// even when a local test runs a production build with the endpoint set.
+// no-op and nothing leaves the browser. Automated browsers and crawlers are
+// excluded even when a local test runs a production build with the endpoint
+// set.
 //
 // Payload discipline — send only what is needed to reproduce an error:
 // message, stack, url (path + search), user agent, release. No user id, no
@@ -14,8 +15,15 @@ declare const __APP_VERSION__: string
 
 const endpoint = import.meta.env.VITE_ERROR_TELEMETRY_URL as string | undefined
 
+// crawlers execute enough js to start a lazy import, then drop it —
+// their failures say nothing about the app
+const crawlerUserAgent =
+  /bot\b|\b(?:crawler|spider|webindexer)\b|facebookexternalhit|meta-external/
+
 const isAutomatedBrowser = () =>
-  navigator.webdriver === true || /\bHeadlessChrome\//.test(navigator.userAgent)
+  navigator.webdriver === true ||
+  /\bHeadlessChrome\//.test(navigator.userAgent) ||
+  crawlerUserAgent.test(navigator.userAgent)
 
 // browser noise that reaches window as an error event but has no app
 // impact: Chrome emits these from its ResizeObserver loop detector and

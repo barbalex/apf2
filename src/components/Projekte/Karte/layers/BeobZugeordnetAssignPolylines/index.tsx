@@ -88,9 +88,9 @@ const Polylines = () => {
       const popIds = [...new Set(tpops.map((t) => t.pop_id).filter(Boolean))]
       const pops =
         popIds.length ?
-          ((await apiFetch<{ id: string; label: string | null }[]>(
-            `/q_pop?id=in.(${popIds.join(',')})&select=id,label`,
-          )) ?? [])
+          ((await apiFetch<
+            { id: string; label: string | null; ap_id: string | null }[]
+          >(`/q_pop?id=in.(${popIds.join(',')})&select=id,label,ap_id`)) ?? [])
         : []
       const tpopById = new Map(tpops.map((t) => [t.id, t]))
       const popById = new Map(pops.map((p) => [p.id, p]))
@@ -130,7 +130,8 @@ const Polylines = () => {
             flurname: t.flurname,
             wgs84Lat: t.wgs84_lat,
             wgs84Long: t.wgs84_long,
-            popByPopId: pop ? { id: pop.id, label: pop.label } : null,
+            popByPopId:
+              pop ? { id: pop.id, label: pop.label, apId: pop.ap_id } : null,
           }
         })(),
       }))

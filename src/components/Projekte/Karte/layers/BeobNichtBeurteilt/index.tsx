@@ -4,6 +4,7 @@ import { useParams } from 'react-router'
 import { cloneDeep } from 'es-toolkit'
 import { DivIcon, Point } from 'leaflet'
 import { apiFetch } from '../../../../../modules/api.ts'
+import { getApIdByTaxonId } from '../../../../../modules/getApIdByTaxonId.ts'
 // import { useMap } from 'react-leaflet'
 
 import { ClusterGroup } from '../../ClusterGroup.tsx'
@@ -44,6 +45,7 @@ const iconCreateFunction = (cluster: MarkerCluster) => {
 const BeobNichtBeurteiltMarker = ({ clustered }: { clustered: boolean }) => {
   // const leafletMap = useMap()
   const addNotification = useSetAtom(addNotificationAtom)
+  const { apId, projId } = useParams()
   const beobNichtBeurteiltGqlFilter = useAtomValue(
     treeBeobGqlFilterAtom('nichtBeurteilt'),
   )
@@ -95,6 +97,12 @@ const BeobNichtBeurteiltMarker = ({ clustered }: { clustered: boolean }) => {
           )) ?? [])
         : []
       const taxonById = new Map(taxa.map((t) => [t.id, t]))
+      // with apf layers shown for several aps the route has no apId: each
+      // marker's links need the ap listing its taxon
+      const apIdByTaxonId =
+        apId ? undefined : (
+          await getApIdByTaxonId({ projId: projId ?? '', artIds: aeIds })
+        )
 
       const nodes = (rows ?? []).map((r) => ({
         id: r.id,
@@ -110,6 +118,7 @@ const BeobNichtBeurteiltMarker = ({ clustered }: { clustered: boolean }) => {
           r.art_id ?
             { id: r.art_id, artname: taxonById.get(r.art_id)?.artname ?? null }
           : null,
+        apId: apId ?? apIdByTaxonId?.get(r.art_id ?? '') ?? null,
       }))
       return { allBeobs: { nodes } } as BeobNichtBeurteiltQueryResult
     },

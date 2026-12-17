@@ -1,6 +1,6 @@
 import { apiUpdateByVariables } from '../../../../../modules/api.ts'
 import { reportError } from '../../../../../modules/errorTelemetry.ts'
-import { useAtomValue, useSetAtom } from 'jotai'
+import { useSetAtom } from 'jotai'
 import { Marker as LeafletMarker, Popup } from 'react-leaflet'
 import { format } from 'date-fns/format'
 import { isValid } from 'date-fns/isValid'
@@ -12,9 +12,9 @@ import type { LeafletEvent, Marker as LeafletMarkerType } from 'leaflet'
 
 import {
   addNotificationAtom,
-  assigningBeobAtom,
   setTreeLastTouchedNodeAtom,
 } from '../../../../../store/index.ts'
+import { useAssigningBeob } from '../../useAssigningBeob.ts'
 import { beobIconString } from './beobIconString.ts'
 import { beobIconAbsenzString } from './beobIconAbsenzString.ts'
 import { beobIconHighlightedString } from './beobIconHighlightedString.ts'
@@ -26,6 +26,7 @@ import { openTree2WithActiveNodeArray } from '../../../../../modules/openTree2Wi
 import { Data } from '../BeobData/index.tsx'
 
 import type {
+  ApId,
   BeobId,
   AeTaxonomiesId,
   PopId,
@@ -56,6 +57,7 @@ export interface BeobZugeordnetNode {
     popByPopId: {
       id: PopId
       label: string | null
+      apId: ApId | null
     } | null
   } | null
 }
@@ -69,7 +71,7 @@ export const Marker = ({ beob }: MarkerProps) => {
   const navigate = useNavigate()
   const { search } = useLocation()
 
-  const assigningBeob = useAtomValue(assigningBeobAtom)
+  const assigningBeob = useAssigningBeob()
   const setTreeLastTouchedNode = useSetAtom(setTreeLastTouchedNodeAtom)
   const addNotification = useSetAtom(addNotificationAtom)
 
@@ -188,6 +190,11 @@ export const Marker = ({ beob }: MarkerProps) => {
 
   const popId = beob?.tpopByTpopId?.popId ?? ''
   const tpopId = beob?.tpopByTpopId?.id ?? ''
+  // the ap the links point at is the assigned tpop's: with apf layers
+  // shown for several aps the route has no apId (the map spans aps) —
+  // built from the route the url read /Arten/undefined/… and the api
+  // rejected the "uuid"
+  const markerApId = beob?.tpopByTpopId?.popByPopId?.apId ?? apId
 
   const [projekteTabs, setProjekteTabs] = useProjekteTabs()
   const openBeobInTree2 = () =>
@@ -196,7 +203,7 @@ export const Marker = ({ beob }: MarkerProps) => {
         'Projekte',
         projId ?? '',
         'Arten',
-        apId ?? '',
+        markerApId ?? '',
         'Populationen',
         popId,
         'Teil-Populationen',
@@ -210,7 +217,7 @@ export const Marker = ({ beob }: MarkerProps) => {
     })
 
   const openBeobInTab = () => {
-    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${apId}/Populationen/${popId}/Teil-Populationen/${tpopId}/Beobachtungen/${
+    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${markerApId}/Populationen/${popId}/Teil-Populationen/${tpopId}/Beobachtungen/${
       beob.id
     }`
     if (window.matchMedia('(display-mode: standalone)').matches) {
@@ -256,6 +263,8 @@ export const Marker = ({ beob }: MarkerProps) => {
             variant="text"
             onClick={openBeobInTab}
             color="inherit"
+            // without an ap (and no route apId) there is no form to open
+            disabled={!markerApId}
             fullWidth
             className={styles.button}
           >
@@ -267,6 +276,7 @@ export const Marker = ({ beob }: MarkerProps) => {
             color="inherit"
             fullWidth
             onClick={openBeobInTree2}
+            disabled={!markerApId}
             className={styles.button}
           >
             Formular in Navigationsbaum 2 öffnen

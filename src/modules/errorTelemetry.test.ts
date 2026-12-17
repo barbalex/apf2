@@ -82,6 +82,18 @@ describe('errorTelemetry', () => {
       webdriver: false,
       userAgent: browserUserAgent.replace('Chrome/', 'HeadlessChrome/'),
     },
+    {
+      name: 'a crawler that drops a lazy import',
+      webdriver: false,
+      userAgent:
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))',
+    },
+    {
+      name: 'Googlebot',
+      webdriver: false,
+      userAgent:
+        'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/159.0.0.0 Safari/537.36',
+    },
   ])('does not install handlers or send reports for $name', async (browser) => {
     vi.stubGlobal('navigator', browser)
     const { installErrorTelemetry, reportError } = await loadModule()

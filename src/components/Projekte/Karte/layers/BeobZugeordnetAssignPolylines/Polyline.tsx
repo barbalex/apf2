@@ -10,6 +10,7 @@ import { openTree2WithActiveNodeArray } from '../../../../../modules/openTree2Wi
 import { Data } from '../BeobData/index.tsx'
 
 import type {
+  ApId,
   BeobId,
   AeTaxonomiesId,
   PopId,
@@ -38,6 +39,10 @@ export interface BeobAssignLinesNode {
     flurname: string | null
     wgs84Lat: number | null
     wgs84Long: number | null
+    popByPopId: {
+      id: PopId
+      apId: ApId | null
+    } | null
   } | null
 }
 
@@ -69,6 +74,11 @@ export const Polyline = ({ beob }: PolylineProps) => {
 
   const popId = beob?.tpopByTpopId?.popId ?? ''
   const tpopId = beob?.tpopByTpopId?.id ?? ''
+  // the ap the links point at is the assigned tpop's: with apf layers
+  // shown for several aps the route has no apId (the map spans aps) —
+  // built from the route the url read /Arten/undefined/… and the api
+  // rejected the "uuid"
+  const markerApId = beob?.tpopByTpopId?.popByPopId?.apId ?? apId
 
   const [projekteTabs, setProjekteTabs] = useProjekteTabs()
   const openBeobInTree2 = () =>
@@ -77,7 +87,7 @@ export const Polyline = ({ beob }: PolylineProps) => {
         'Projekte',
         projId ?? '',
         'Arten',
-        apId ?? '',
+        markerApId ?? '',
         'Populationen',
         popId,
         'Teil-Populationen',
@@ -91,7 +101,7 @@ export const Polyline = ({ beob }: PolylineProps) => {
     })
 
   const openBeobInTab = () => {
-    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${apId}/Populationen/${popId}/Teil-Populationen/${tpopId}/Beobachtungen/${
+    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${markerApId}/Populationen/${popId}/Teil-Populationen/${tpopId}/Beobachtungen/${
       beob.id
     }`
     if (window.matchMedia('(display-mode: standalone)').matches) {
@@ -106,7 +116,7 @@ export const Polyline = ({ beob }: PolylineProps) => {
         'Projekte',
         projId ?? '',
         'Arten',
-        apId ?? '',
+        markerApId ?? '',
         'Populationen',
         popId,
         'Teil-Populationen',
@@ -118,7 +128,7 @@ export const Polyline = ({ beob }: PolylineProps) => {
     })
 
   const openTpopInTab = () => {
-    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${apId}/Populationen/${popId}/Teil-Populationen/${tpopId}`
+    const url = `${appBaseUrl()}Daten/Projekte/${projId}/Arten/${markerApId}/Populationen/${popId}/Teil-Populationen/${tpopId}`
     if (window.matchMedia('(display-mode: standalone)').matches) {
       return window.open(url, '_blank', 'toolbar=no')
     }
@@ -154,11 +164,13 @@ export const Polyline = ({ beob }: PolylineProps) => {
             <div>Quelle:</div>
             <div>{quelle}</div>
           </div>
+          {/* without an ap (and no route apId) there is no form to open */}
           <Button
             size="small"
             variant="text"
             color="inherit"
             onClick={openBeobInTab}
+            disabled={!markerApId}
             fullWidth
             className={markerStyles.button}
           >
@@ -169,6 +181,7 @@ export const Polyline = ({ beob }: PolylineProps) => {
             variant="text"
             color="inherit"
             onClick={openBeobInTree2}
+            disabled={!markerApId}
             fullWidth
             className={markerStyles.button}
           >
@@ -179,6 +192,7 @@ export const Polyline = ({ beob }: PolylineProps) => {
             variant="text"
             color="inherit"
             onClick={openTpopInTab}
+            disabled={!markerApId}
             fullWidth
             className={markerStyles.button}
           >
@@ -189,6 +203,7 @@ export const Polyline = ({ beob }: PolylineProps) => {
             variant="text"
             color="inherit"
             onClick={openTpopInTree2}
+            disabled={!markerApId}
             fullWidth
             className={markerStyles.button}
           >

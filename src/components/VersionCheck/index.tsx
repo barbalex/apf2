@@ -9,24 +9,19 @@ import {
   isAppUpdateRunning,
   reloadAfterUpdate,
 } from '../../modules/reloadAfterUpdate.ts'
+import {
+  getPendingUpdateAction,
+  hasUpdateAttemptsLeft,
+} from '../../modules/appUpdate.ts'
 import { reportError } from '../../modules/errorTelemetry.ts'
+
+import type { PendingUpdate } from '../../modules/appUpdate.ts'
 
 import styles from './index.module.css'
 
 const DISMISSED_KEY = 'versionCheckDismissedVersion'
 const UPDATE_PENDING_KEY = 'versionCheckUpdatePending'
 const RECHECK_INTERVAL_MS = 15 * 60 * 1000
-// the update handshake gives up after this many reloads or this
-// much time — a stubborn service worker must not be able to trap the
-// app in a reload loop
-const MAX_UPDATE_ATTEMPTS = 3
-const GIVE_UP_AFTER_MS = 5 * 60 * 1000
-
-interface PendingUpdate {
-  target: string
-  attempts: number
-  startedAt: number
-}
 
 const readPendingUpdate = (): PendingUpdate | null => {
   try {
@@ -62,14 +57,11 @@ const reportUpdateError = (error: unknown) => {
   void reportError('manual', error)
 }
 
-// true while a started update still needs this bundle to act on it:
-// the running bundle is not the target yet and the handshake has
-// neither exhausted its attempts nor timed out
-const isUpdateInFlight = (pending: PendingUpdate | null): boolean =>
-  pending !== null &&
-  pending.target !== appVersion &&
-  pending.attempts < MAX_UPDATE_ATTEMPTS &&
-  Date.now() - pending.startedAt <= GIVE_UP_AFTER_MS
+// the target is out of reach for this bundle: the handshake gave up
+const reloadLimitReached = (pending: PendingUpdate) =>
+  new Error(
+    `App update: reload limit reached (${appVersion} → ${pending.target}, ${pending.attempts} reloads)`,
+  )
 
 /**
  * The service worker can keep a stale bundle running for days
@@ -96,19 +88,18 @@ export const VersionCheck = () => {
   // route-aware useIsPrint hook cannot be used; the banner itself is
   // hidden on paper via @media print
   const isPrint = useAtomValue(isPrintAtom)
-  const [initialPending] = useState(readPendingUpdate)
-  const [availableVersion, setAvailableVersion] = useState<string | null>(
-    initialPending && initialPending.target !== appVersion ?
-      initialPending.target
-    : null,
-  )
+  const [initial] = useState(() => {
+    const pending = readPendingUpdate()
+    return {
+      pending,
+      action: getPendingUpdateAction({ pending, appVersion }),
+    }
+  })
+  const initialPending = initial.pending
   const pendingVersionRef = useRef<string | null>(null)
   const cancelReloadRef = useRef<(() => void) | null>(null)
   const [updateFailed, setUpdateFailed] = useState(
-    () =>
-      initialPending !== null &&
-      initialPending.target !== appVersion &&
-      !isUpdateInFlight(initialPending),
+    () => initial.action === 'failed',
   )
   const updateFailedRef = useRef(updateFailed)
   // "später" hides the banner for as long as this bundle runs; the next
@@ -118,8 +109,10 @@ export const VersionCheck = () => {
   )
   // an update started by this or a previous (stale) bundle is in
   // flight; carried across reloads via localStorage
-  const [updating, setUpdating] = useState(() =>
-    isUpdateInFlight(initialPending),
+  const [updating, setUpdating] = useState(() => initial.action === 'resume')
+  // only a bundle still behind the target has something to offer
+  const [availableVersion, setAvailableVersion] = useState<string | null>(() =>
+    initial.action === 'none' ? null : (initialPending?.target ?? null),
   )
 
   const onUpdateError = (error: unknown) => {
@@ -135,8 +128,8 @@ export const VersionCheck = () => {
   const resumeUpdate = (pending: PendingUpdate) => {
     cancelReloadRef.current = reloadAfterUpdate({
       beforeReload: () => {
-        if (!isUpdateInFlight(pending)) {
-          throw new Error('App update: reload limit reached')
+        if (!hasUpdateAttemptsLeft(pending)) {
+          throw reloadLimitReached(pending)
         }
         pending = { ...pending, attempts: pending.attempts + 1 }
         writePendingUpdate(pending)
@@ -160,22 +153,20 @@ export const VersionCheck = () => {
   }
 
   // finish an update a previous bundle started: either the reload
-  // already landed on the target bundle (or the handshake gave up) —
-  // only the flag needs dropping — or this bundle is still stale and
-  // the interrupted cleanup is completed before reloading again
+  // already landed on the target bundle or past it (or the handshake
+  // gave up) — only the flag needs dropping — or this bundle is still
+  // stale and the interrupted cleanup is completed before reloading again
   const resumePendingUpdate = useEffectEvent(() => {
     const pending = readPendingUpdate()
-    if (pending) {
-      if (pending.target === appVersion) {
-        clearPendingUpdate()
-      } else {
-        if (isUpdateInFlight(pending)) {
-          resumeUpdate(pending)
-        } else {
-          reportUpdateError(new Error('App update: reload limit reached'))
-          clearPendingUpdate()
-        }
-      }
+    if (!pending) return
+    const action = getPendingUpdateAction({ pending, appVersion })
+    if (action === 'none') {
+      clearPendingUpdate()
+    } else if (action === 'resume') {
+      resumeUpdate(pending)
+    } else {
+      reportUpdateError(reloadLimitReached(pending))
+      clearPendingUpdate()
     }
   })
 
