@@ -9,7 +9,9 @@ const authFile = './playwright/.auth/user.json'
 setup('authenticate', async ({ page }) => {
   // Perform authentication steps
   await page.goto('/Daten')
-  await expect(page.getByLabel('Name')).toBeFocused()
+  // the first load through a freshly started dev server transforms the
+  // whole module graph: under load that takes longer than the default wait
+  await expect(page.getByLabel('Name')).toBeFocused({ timeout: 60_000 })
   await page.getByLabel('Name').fill(loginData.name)
   await page.getByLabel('Passwort').fill(loginData.password)
   await page.getByRole('button', { name: 'Anmelden' }).click()
@@ -28,8 +30,5 @@ setup('authenticate', async ({ page }) => {
   // file, because storageState alone would drop them and the next run
   // could not log in any more
   const state = await page.context().storageState()
-  writeFileSync(
-    authFile,
-    JSON.stringify({ ...loginData, ...state }, null, 2),
-  )
+  writeFileSync(authFile, JSON.stringify({ ...loginData, ...state }, null, 2))
 })
