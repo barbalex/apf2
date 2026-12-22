@@ -73,7 +73,13 @@ export const useDisplayedLabels = ({
         if ((marker as unknown as { _map?: unknown })._map == null) return
         const label = marker.options.label
         if (!label) return
-        marker.bindTooltip(`<span class="mapTooltip">${label}</span>`, {
+        // a node, not an html string: the label is user-entered text
+        // (tpop.flurname / pop.name) and leaflet puts string content
+        // into innerHTML
+        const labelNode = document.createElement('span')
+        labelNode.className = 'mapTooltip'
+        labelNode.textContent = label
+        marker.bindTooltip(labelNode, {
           permanent: true,
           direction: 'bottom',
           opacity: 1,
