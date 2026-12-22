@@ -1,10 +1,19 @@
 # name: apf
+# every container's stdout log stays bounded: postgres logs an ERROR line
+# for each failed login, so an unbounded json-file log can fill the disk
+# under password spraying
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
 services:
   db:
     # specify container name to make it easier to run commands
     container_name: apf_db
     restart: always
     image: apf-db
+    logging: *default-logging
     # ensure enough shared memory - docker only allows 64mb
     # https://stackoverflow.com/a/56754077/712005
     shm_size: 1g
@@ -45,6 +54,7 @@ services:
     container_name: apf_postgrest
     restart: always
     image: postgrest/postgrest:v16.6
+    logging: *default-logging
     networks:
       - network
     expose:
@@ -75,6 +85,7 @@ services:
     container_name: apf_caddy
     networks:
       - network
+    logging: *default-logging
     depends_on:
       - postgrest
     restart: always
@@ -90,10 +101,13 @@ services:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile
       - caddy_data:/data
       - caddy_config:/config
+      # the api access log (see the log directive in the Caddyfile)
+      - caddy_logs:/var/log/caddy
 volumes:
   db_data:
   sik_data:
   caddy_data:
   caddy_config:
+  caddy_logs:
 networks:
   network:

@@ -6,10 +6,14 @@
 -- One check per family (Massnahme / Feldkontrolle / Freiwilligen-Kontrolle),
 -- each backed by a view (compile_filter cannot compare a date's year to a
 -- column, so query_* RPCs are not an option).
+--
+-- security_invoker: the views run as the caller, so the RLS policies of
+-- the base tables apply (see 0064-views-security-invoker.sql).
 
 DROP VIEW IF EXISTS apflora.v_q_tpopmassn_datum_jahr CASCADE;
 
-CREATE OR REPLACE VIEW apflora.v_q_tpopmassn_datum_jahr AS
+CREATE OR REPLACE VIEW apflora.v_q_tpopmassn_datum_jahr
+WITH (security_invoker = true) AS
 SELECT
   ap.proj_id,
   ap.id AS ap_id,
@@ -37,7 +41,8 @@ ORDER BY
 
 DROP VIEW IF EXISTS apflora.v_q_tpopfeldkontr_datum_jahr CASCADE;
 
-CREATE OR REPLACE VIEW apflora.v_q_tpopfeldkontr_datum_jahr AS
+CREATE OR REPLACE VIEW apflora.v_q_tpopfeldkontr_datum_jahr
+WITH (security_invoker = true) AS
 SELECT
   ap.proj_id,
   ap.id AS ap_id,
@@ -66,7 +71,8 @@ ORDER BY
 
 DROP VIEW IF EXISTS apflora.v_q_tpopfreiwkontr_datum_jahr CASCADE;
 
-CREATE OR REPLACE VIEW apflora.v_q_tpopfreiwkontr_datum_jahr AS
+CREATE OR REPLACE VIEW apflora.v_q_tpopfreiwkontr_datum_jahr
+WITH (security_invoker = true) AS
 SELECT
   ap.proj_id,
   ap.id AS ap_id,

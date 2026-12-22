@@ -83,6 +83,8 @@ export const pgrst = async (
     token?: string
     body?: unknown
     prefer?: string
+    // rejects the request when the backend has not answered in time
+    timeoutMs?: number
   } = {},
 ): Promise<{ status: number; data: Json }> => {
   const headers: Record<string, string> = {
@@ -99,6 +101,7 @@ export const pgrst = async (
     method: options.method ?? 'GET',
     headers,
     body,
+    ...(options.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
   })
   let data: Json = null
   const text = await res.text()
