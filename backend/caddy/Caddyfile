@@ -6,6 +6,9 @@
 }
 
 api.apflora.ch {
+  # the api is https-only: once visited, browsers must not fall back
+  # to plain http for a year
+  header Strict-Transport-Security "max-age=31536000"
   # PostgREST handles CORS itself (PGRST_SERVER_CORS_ENABLED)
   handle_path /postgrest/* {
     reverse_proxy apf_postgrest:3000
