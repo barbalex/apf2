@@ -7,8 +7,6 @@
 
 lets try implementing react-leaflet beta 1: https://github.com/PaulLeCam/react-leaflet/releases/tag/v6.0.0-beta.1. Does everything on the map still work? Do we need tests to verify that as far as possible and sensible? Maybe we should implement the tests before
 
----
-
 An agent once said: "When react-leaflet v6 (actively developed against beta.2 on the next branch) is published, you can drop the override, the patch script, and the shim in one go."
 
 ---
