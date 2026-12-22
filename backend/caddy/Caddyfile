@@ -9,6 +9,17 @@ api.apflora.ch {
   # the api is https-only: once visited, browsers must not fall back
   # to plain http for a year
   header Strict-Transport-Security "max-age=31536000"
+  # access log, one json line per request (client ip, method, uri, status,
+  # duration). Caddy redacts the Authorization and Cookie headers. Lives on
+  # the caddy_logs volume so it survives container recreations; rotated at
+  # 20 MiB, kept 30 days. Reading it: see PRODUCTION.md "API access log"
+  log {
+    output file /var/log/caddy/access.log {
+      roll_size 20MiB
+      roll_keep 20
+      roll_keep_for 720h
+    }
+  }
   # PostgREST handles CORS itself (PGRST_SERVER_CORS_ENABLED)
   handle_path /postgrest/* {
     reverse_proxy apf_postgrest:3000

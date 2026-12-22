@@ -244,6 +244,43 @@ cross the internet directly — only inside the SSH channel. PostgREST is
 unaffected (it talks to `apf_db` over the docker network, not the
 published port).
 
+## API access log
+
+Caddy writes one JSON line per request to `/var/log/caddy/access.log`
+inside the `apf_caddy` container: client ip, method, uri, status and
+duration. The `Authorization` and `Cookie` headers are redacted, request
+bodies are never logged. The file lives on the `caddy_logs` volume, so it
+survives container recreations; it is rotated at 20 MiB, at most 20 files
+kept for up to 30 days. PostgREST itself only logs requests that end in an
+error, and the db container logs an `ERROR` line for every failed login —
+which is why every container's stdout log is capped in
+[backend/docker-compose.yml](backend/docker-compose.yml) (`x-logging`).
+
+The urls contain what clients filter for (a username in
+`/postgrest/user?name=eq.…`), so treat the log like the database: it stays
+on the VM, root only (mode 600).
+
+Summary from the notebook — requests per status, noisiest client ips,
+login attempts per ip (a refused login answers 403):
+
+```bash
+ssh root@api.apflora.ch "docker exec apf_caddy sh -c 'zcat /var/log/caddy/access.log*.gz 2>/dev/null; cat /var/log/caddy/access.log'" | python3 -c '
+import sys, json, collections
+status, ips, logins = collections.Counter(), collections.Counter(), collections.Counter()
+for line in sys.stdin:
+    try: e = json.loads(line)
+    except ValueError: continue
+    r = e.get("request", {})
+    status[e.get("status")] += 1
+    ips[r.get("remote_ip")] += 1
+    if r.get("uri", "").startswith("/postgrest/rpc/login"):
+        logins[(r.get("remote_ip"), e.get("status"))] += 1
+print("status:", dict(status))
+print("noisiest ips:", ips.most_common(10))
+print("login attempts (ip, status):", logins.most_common(10))
+'
+```
+
 ## Known cautions
 
 - Postgres was previously exposed on `0.0.0.0:5432` without TLS — closed
