@@ -44,8 +44,8 @@
           "value": "camera=(self), microphone=(self), geolocation=(self), payment=()"
         },
         {
-          "key": "Content-Security-Policy-Report-Only",
-          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src https://ucarecdn.com; script-src 'self' https://browser-update.org 'sha256-ECDkdSsGTE3EO7irAFc8SQ9BwOyagHcMXsCrrCmv1UI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://ucarecdn.com https://wms.zh.ch https://wms.prod.qgiscloud.com https://wms.geo.admin.ch https://wmts.geo.admin.ch https://wmts10.geo.admin.ch; font-src 'self'; connect-src 'self' https://api.apflora.ch https://ucarecdn.com https://upload.uploadcare.com https://tlm.uploadcare.com https://vitals.vercel-insights.com https://wms.zh.ch https://wms.prod.qgiscloud.com https://wms.geo.admin.ch https://wmts.geo.admin.ch https://wmts10.geo.admin.ch; frame-src https://ucarecdn.com https://www.youtube.com https://view.officeapps.live.com https://dbdiagram.io; worker-src 'self'; manifest-src 'self'"
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src https://ucarecdn.com; media-src https://ucarecdn.com; script-src 'self' https://browser-update.org 'sha256-ECDkdSsGTE3EO7irAFc8SQ9BwOyagHcMXsCrrCmv1UI='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://ucarecdn.com https://wms.zh.ch https://wms.prod.qgiscloud.com https://wms.geo.admin.ch https://wmts.geo.admin.ch https://wmts10.geo.admin.ch https://*.tile.openstreetmap.org; font-src 'self' data:; connect-src 'self' https://api.apflora.ch https://ucarecdn.com https://upload.uploadcare.com https://tlm.uploadcare.com https://vitals.vercel-insights.com https://wms.zh.ch https://wms.prod.qgiscloud.com https://wms.geo.admin.ch https://wmts.geo.admin.ch https://wmts10.geo.admin.ch; frame-src https://ucarecdn.com https://www.youtube.com https://view.officeapps.live.com https://dbdiagram.io; worker-src 'self'; manifest-src 'self'"
         }
       ]
     }

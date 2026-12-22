@@ -1,4 +1,7 @@
 import desktopStyles from '../DesktopDocs.module.css'
+// the shields.io badge, as a local file: no third-party request, so the
+// CSP needs no exception for it
+import licenseBadge from './license-isc.svg'
 
 export const Component = () => (
   <>
@@ -11,8 +14,8 @@ export const Component = () => (
         rel="noreferrer"
       >
         <img
-          src="https://img.shields.io/badge/license-ISC-brightgreen.svg"
-          alt="js-standard-style"
+          src={licenseBadge}
+          alt="Lizenz: ISC"
         />
       </a>
     </p>
