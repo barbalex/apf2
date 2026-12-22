@@ -998,26 +998,37 @@ COMMENT ON COLUMN apflora.ap.changed_by IS 'Von wem wurde der Datensatz zuletzt 
 ALTER TABLE apflora.ap ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.ap;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.ap;
 
+-- Read policies come in pairs (0068): `reader` for the roles that read
+-- everything, USING (TRUE), and `reader_ap_reader` for the restricted reader.
+-- Do not fold the role check back into one expression for all readers - inside
+-- an OR the planner cannot evaluate CURRENT_USER, assumes ~2 % of the rows and
+-- turns joins into nested loops (four security_invoker views took 25 s to over
+-- 150 s that way). "TO apflora_reader" also applies to the members of that
+-- role; where they must not read (apflora_freiwillig on beob and
+-- apberuebersicht) a restrictive policy keeps them out.
 CREATE POLICY reader ON apflora.ap
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_reader', 'apflora_ap_writer', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_reader, apflora_ap_writer, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_ap(id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.ap
+TO apflora_ap_reader
+USING (
+  id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 DROP TABLE IF EXISTS apflora.ap_user;
 
@@ -1075,26 +1086,29 @@ CREATE INDEX ON apflora.ap_file USING btree(file_mime_type);
 ALTER TABLE apflora.ap_file ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.ap_file;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.ap_file;
 
 CREATE POLICY reader ON apflora.ap_file
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND ap_id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_ap(ap_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.ap_file
+TO apflora_ap_reader
+USING (
+  ap_id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- ap_history
 DROP TABLE IF EXISTS apflora.ap_history;
@@ -1166,26 +1180,29 @@ ALTER TABLE apflora.ap_history
 ALTER TABLE apflora.ap_history ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.ap_history;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.ap_history;
 
 CREATE POLICY reader ON apflora.ap_history
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_ap(id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.ap_history
+TO apflora_ap_reader
+USING (
+  id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
           
 
@@ -1553,26 +1570,29 @@ ALTER TABLE apflora.apber
 ALTER TABLE apflora.apber ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.apber;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.apber;
 
 CREATE POLICY reader ON apflora.apber
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND ap_id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_ap(ap_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.apber
+TO apflora_ap_reader
+USING (
+  ap_id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- apberuebersicht
 DROP TABLE IF EXISTS apflora.apberuebersicht;
@@ -1617,10 +1637,20 @@ ALTER TABLE apflora.apberuebersicht
 ALTER TABLE apflora.apberuebersicht ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.apberuebersicht;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.apberuebersicht;
+DROP POLICY IF EXISTS reader_not_freiwillig ON apflora.apberuebersicht;
 
 CREATE POLICY reader ON apflora.apberuebersicht
-USING (CURRENT_USER IN ('apflora_manager', 'apflora_reader', 'apflora_ap_writer', 'apflora_ap_reader'))
+TO apflora_manager, apflora_reader, apflora_ap_writer, apflora_ap_reader
+USING (TRUE)
 WITH CHECK (CURRENT_USER = 'apflora_manager');
+
+-- apflora_freiwillig inherits apflora_reader, so the policy above would cover it
+-- too. Volunteers must not read or write apberuebersicht.
+CREATE POLICY reader_not_freiwillig ON apflora.apberuebersicht
+AS RESTRICTIVE FOR ALL
+TO apflora_freiwillig
+USING (FALSE);
 
 -- assozart
 DROP TABLE IF EXISTS apflora.assozart;
@@ -1655,26 +1685,29 @@ ALTER TABLE apflora.assozart
 ALTER TABLE apflora.assozart ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.assozart;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.assozart;
 
 CREATE POLICY reader ON apflora.assozart
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND ap_id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_ap(ap_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.assozart
+TO apflora_ap_reader
+USING (
+  ap_id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- erfkrit
 DROP TABLE IF EXISTS apflora.erfkrit;
@@ -1708,26 +1741,29 @@ COMMENT ON COLUMN apflora.erfkrit.changed_by IS 'Von wem wurde der Datensatz zul
 ALTER TABLE apflora.erfkrit ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.erfkrit;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.erfkrit;
 
 CREATE POLICY reader ON apflora.erfkrit
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND ap_id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_ap(ap_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.erfkrit
+TO apflora_ap_reader
+USING (
+  ap_id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- idealbiotop
 DROP TABLE IF EXISTS apflora.idealbiotop;
@@ -1808,26 +1844,29 @@ COMMENT ON COLUMN apflora.idealbiotop.changed_by IS 'Wer hat den Datensatz zulet
 ALTER TABLE apflora.idealbiotop ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.idealbiotop;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.idealbiotop;
 
 CREATE POLICY reader ON apflora.idealbiotop
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND ap_id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_ap(ap_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.idealbiotop
+TO apflora_ap_reader
+USING (
+  ap_id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 DROP TABLE IF EXISTS apflora.idealbiotop_file;
 
@@ -1888,26 +1927,31 @@ DROP POLICY IF EXISTS reader ON apflora.idealbiotop_file;
 --                 WHERE
 --                   user_name = current_user_name()))));
 
+DROP POLICY IF EXISTS reader ON apflora.idealbiotop_file;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.idealbiotop_file;
+
 CREATE POLICY reader ON apflora.idealbiotop_file
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND idealbiotop_id IN (
-      SELECT idealbiotop.id
-      FROM apflora.idealbiotop
-       join apflora.ap_user on ap_user.ap_id = idealbiotop.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_idealbiotop(idealbiotop_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.idealbiotop_file
+TO apflora_ap_reader
+USING (
+  idealbiotop_id IN (
+    SELECT idealbiotop.id
+    FROM apflora.idealbiotop
+     join apflora.ap_user on ap_user.ap_id = idealbiotop.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- pop
 DROP TABLE IF EXISTS apflora.pop;
@@ -1962,26 +2006,29 @@ COMMENT ON COLUMN apflora.pop.changed_by IS 'Von wem wurde der Datensatz zuletzt
 ALTER TABLE apflora.pop ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.pop;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.pop;
 
 CREATE POLICY reader ON apflora.pop
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND ap_id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_ap(ap_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.pop
+TO apflora_ap_reader
+USING (
+  ap_id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 DROP TABLE IF EXISTS apflora.pop_file;
 
@@ -2007,27 +2054,30 @@ CREATE INDEX ON apflora.pop_file USING btree(file_mime_type);
 ALTER TABLE apflora.pop_file ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.pop_file;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.pop_file;
 
 CREATE POLICY reader ON apflora.pop_file
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND pop_id IN (
-      SELECT pop.id
-      FROM apflora.pop
-        inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_pop(pop_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.pop_file
+TO apflora_ap_reader
+USING (
+  pop_id IN (
+    SELECT pop.id
+    FROM apflora.pop
+      inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- pop_history
 DROP TABLE IF EXISTS apflora.pop_history;
@@ -2081,23 +2131,15 @@ COMMENT ON COLUMN apflora.pop_history.id IS 'Prim채rschl체ssel der Tabelle "pop"
 ALTER TABLE apflora.pop_history ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.pop_history;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.pop_history;
 
 CREATE POLICY reader ON apflora.pop_history
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND ap_id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND ap_id IN (
       SELECT ap_id
       FROM apflora.ap_user
@@ -2105,6 +2147,17 @@ WITH CHECK (
     )
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.pop_history
+TO apflora_ap_reader
+USING (
+  ap_id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- pop_status_werte
 DROP TABLE IF EXISTS apflora.pop_status_werte;
@@ -2197,27 +2250,30 @@ CREATE INDEX ON apflora.popber USING btree(jahr);
 ALTER TABLE apflora.popber ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.popber;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.popber;
 
 CREATE POLICY reader ON apflora.popber
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND pop_id IN (
-      SELECT pop.id
-      FROM apflora.pop
-        inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_pop(pop_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.popber
+TO apflora_ap_reader
+USING (
+  pop_id IN (
+    SELECT pop.id
+    FROM apflora.pop
+      inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- popmassnber
 DROP TABLE IF EXISTS apflora.popmassnber;
@@ -2256,27 +2312,30 @@ COMMENT ON COLUMN apflora.popmassnber.changed_by IS 'Von wem wurde der Datensatz
 ALTER TABLE apflora.popmassnber ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.popmassnber;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.popmassnber;
 
 CREATE POLICY reader ON apflora.popmassnber
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND pop_id IN (
-      SELECT pop.id
-      FROM apflora.pop
-        inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_pop(pop_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.popmassnber
+TO apflora_ap_reader
+USING (
+  pop_id IN (
+    SELECT pop.id
+    FROM apflora.pop
+      inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- tpop
 DROP TABLE IF EXISTS apflora.tpop;
@@ -2418,27 +2477,30 @@ COMMENT ON COLUMN apflora.tpop.ekfrequenz_abweichend IS 'Wer diese TPop freiwill
 ALTER TABLE apflora.tpop ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.tpop;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.tpop;
 
 CREATE POLICY reader ON apflora.tpop
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND pop_id IN (
-      SELECT pop.id
-      FROM apflora.pop
-        inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_pop(pop_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.tpop
+TO apflora_ap_reader
+USING (
+  pop_id IN (
+    SELECT pop.id
+    FROM apflora.pop
+      inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 DROP TABLE IF EXISTS apflora.tpop_file;
 
@@ -2464,28 +2526,31 @@ CREATE INDEX ON apflora.tpop_file USING btree(file_mime_type);
 ALTER TABLE apflora.tpop_file ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.tpop_file;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.tpop_file;
 
 CREATE POLICY reader ON apflora.tpop_file
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND tpop_id IN (
-      SELECT tpop.id
-      FROM apflora.tpop
-        inner join apflora.pop on tpop.pop_id = pop.id
-        inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_tpop(tpop_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.tpop_file
+TO apflora_ap_reader
+USING (
+  tpop_id IN (
+    SELECT tpop.id
+    FROM apflora.tpop
+      inner join apflora.pop on tpop.pop_id = pop.id
+      inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- tpop_history
 DROP TABLE IF EXISTS apflora.tpop_history;
@@ -2573,27 +2638,30 @@ COMMENT ON COLUMN apflora.tpop_history.id IS 'Prim채rschl체ssel der Tabelle tpop
 ALTER TABLE apflora.tpop_history ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.tpop_history;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.tpop_history;
 
 CREATE POLICY reader ON apflora.tpop_history
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND pop_id IN (
-      SELECT pop_history.id
-      FROM apflora.pop_history
-        inner join apflora.ap_user on ap_user.ap_id = pop_history.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_pop_history(pop_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.tpop_history
+TO apflora_ap_reader
+USING (
+  pop_id IN (
+    SELECT pop_history.id
+    FROM apflora.pop_history
+      inner join apflora.ap_user on ap_user.ap_id = pop_history.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- tpopber
 DROP TABLE IF EXISTS apflora.tpopber;
@@ -2631,28 +2699,31 @@ CREATE INDEX ON apflora.tpopber USING btree(jahr);
 ALTER TABLE apflora.tpopber ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.tpopber;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.tpopber;
 
 CREATE POLICY reader ON apflora.tpopber
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND tpop_id IN (
-      SELECT tpop.id
-      FROM apflora.tpop
-        inner join apflora.pop on pop.id = tpop.pop_id
-        inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_tpop(tpop_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.tpopber
+TO apflora_ap_reader
+USING (
+  tpop_id IN (
+    SELECT tpop.id
+    FROM apflora.tpop
+      inner join apflora.pop on pop.id = tpop.pop_id
+      inner join apflora.ap_user on ap_user.ap_id = pop.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- tpopkontr
 DROP TABLE IF EXISTS apflora.tpopkontr;
@@ -2805,19 +2876,24 @@ DROP POLICY IF EXISTS writer_delete ON apflora.tpopkontr;
 
 -- read visibility: unchanged (all app roles see all kontrollen, ap_reader
 -- only those of its assigned aps)
+DROP POLICY IF EXISTS reader ON apflora.tpopkontr;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.tpopkontr;
+
 CREATE POLICY reader ON apflora.tpopkontr
 FOR SELECT
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE);
+
+CREATE POLICY reader_ap_reader ON apflora.tpopkontr
+FOR SELECT
+TO apflora_ap_reader
 USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND tpop_id IN (
-      SELECT tpop.id 
-      FROM apflora.tpop
-        inner join apflora.pop on tpop.pop_id = pop.id
-        inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
+  tpop_id IN (
+    SELECT tpop.id
+    FROM apflora.tpop
+      inner join apflora.pop on tpop.pop_id = pop.id
+      inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
+    WHERE ap_user.user_name = current_user_name()
   )
 );
 
@@ -2919,20 +2995,25 @@ DROP POLICY IF EXISTS writer_update ON apflora.tpopkontr_file;
 DROP POLICY IF EXISTS writer_delete ON apflora.tpopkontr_file;
 
 -- read visibility: unchanged
+DROP POLICY IF EXISTS reader ON apflora.tpopkontr_file;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.tpopkontr_file;
+
 CREATE POLICY reader ON apflora.tpopkontr_file
 FOR SELECT
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE);
+
+CREATE POLICY reader_ap_reader ON apflora.tpopkontr_file
+FOR SELECT
+TO apflora_ap_reader
 USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND tpopkontr_id IN (
-      SELECT tpopkontr.id
-      FROM apflora.tpopkontr
-        inner join apflora.tpop on tpopkontr.tpop_id = tpop.id
-        inner join apflora.pop on tpop.pop_id = pop.id
-        inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
+  tpopkontr_id IN (
+    SELECT tpopkontr.id
+    FROM apflora.tpopkontr
+      inner join apflora.tpop on tpopkontr.tpop_id = tpop.id
+      inner join apflora.pop on tpop.pop_id = pop.id
+      inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
+    WHERE ap_user.user_name = current_user_name()
   )
 );
 
@@ -3030,20 +3111,25 @@ DROP POLICY IF EXISTS writer_update ON apflora.tpopkontrzaehl;
 DROP POLICY IF EXISTS writer_delete ON apflora.tpopkontrzaehl;
 
 -- read visibility: unchanged
+DROP POLICY IF EXISTS reader ON apflora.tpopkontrzaehl;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.tpopkontrzaehl;
+
 CREATE POLICY reader ON apflora.tpopkontrzaehl
 FOR SELECT
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE);
+
+CREATE POLICY reader_ap_reader ON apflora.tpopkontrzaehl
+FOR SELECT
+TO apflora_ap_reader
 USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND tpopkontr_id IN (
-      SELECT tpopkontr.id
-      FROM apflora.tpopkontr
-        inner join apflora.tpop on tpopkontr.tpop_id = tpop.id
-        inner join apflora.pop on tpop.pop_id = pop.id
-        inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
+  tpopkontr_id IN (
+    SELECT tpopkontr.id
+    FROM apflora.tpopkontr
+      inner join apflora.tpop on tpopkontr.tpop_id = tpop.id
+      inner join apflora.pop on tpop.pop_id = pop.id
+      inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
+    WHERE ap_user.user_name = current_user_name()
   )
 );
 
@@ -3194,28 +3280,31 @@ COMMENT ON COLUMN apflora.tpopmassn.changed_by IS 'Von wem wurde der Datensatz z
 ALTER TABLE apflora.tpopmassn ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.tpopmassn;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.tpopmassn;
 
 CREATE POLICY reader ON apflora.tpopmassn
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND tpop_id IN (
-      SELECT tpop.id
-      FROM apflora.tpop
-        inner join apflora.pop on tpop.pop_id = pop.id
-        inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_tpop(tpop_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.tpopmassn
+TO apflora_ap_reader
+USING (
+  tpop_id IN (
+    SELECT tpop.id
+    FROM apflora.tpop
+      inner join apflora.pop on tpop.pop_id = pop.id
+      inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 DROP TABLE IF EXISTS apflora.tpopmassn_file;
 
@@ -3241,29 +3330,32 @@ CREATE INDEX ON apflora.tpopmassn_file USING btree(file_mime_type);
 ALTER TABLE apflora.tpopmassn_file ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.tpopmassn_file;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.tpopmassn_file;
 
 CREATE POLICY reader ON apflora.tpopmassn_file
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND tpopmassn_id IN (
-      SELECT tpopmassn.id
-      FROM apflora.tpopmassn
-        inner join apflora.tpop on tpopmassn.tpop_id = tpop.id
-        inner join apflora.pop on tpop.pop_id = pop.id
-        inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_tpopmassn(tpopmassn_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.tpopmassn_file
+TO apflora_ap_reader
+USING (
+  tpopmassn_id IN (
+    SELECT tpopmassn.id
+    FROM apflora.tpopmassn
+      inner join apflora.tpop on tpopmassn.tpop_id = tpop.id
+      inner join apflora.pop on tpop.pop_id = pop.id
+      inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- tpopmassnber
 DROP TABLE IF EXISTS apflora.tpopmassnber;
@@ -3302,28 +3394,31 @@ COMMENT ON COLUMN apflora.tpopmassnber.changed_by IS 'Von wem wurde der Datensat
 ALTER TABLE apflora.tpopmassnber ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.tpopmassnber;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.tpopmassnber;
 
 CREATE POLICY reader ON apflora.tpopmassnber
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND tpop_id IN (
-      SELECT tpop.id
-      FROM apflora.tpop
-        inner join apflora.pop on tpop.pop_id = pop.id
-        inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_tpop(tpop_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.tpopmassnber
+TO apflora_ap_reader
+USING (
+  tpop_id IN (
+    SELECT tpop.id
+    FROM apflora.tpop
+      inner join apflora.pop on tpop.pop_id = pop.id
+      inner join apflora.ap_user on pop.ap_id = ap_user.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- message
 DROP TABLE IF EXISTS apflora.message CASCADE;
@@ -3448,26 +3543,29 @@ COMMENT ON COLUMN apflora.ziel.changed_by IS 'Von wem wurde der Datensatz zuletz
 ALTER TABLE apflora.ziel ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.ziel;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.ziel;
 
 CREATE POLICY reader ON apflora.ziel
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND ap_id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_ap(ap_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.ziel
+TO apflora_ap_reader
+USING (
+  ap_id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- beob
 DROP TABLE IF EXISTS apflora.beob;
@@ -3544,27 +3642,38 @@ COMMENT ON COLUMN apflora.beob.id_evab_lc IS 'Einmalig? f체r die Bereinigung von
 ALTER TABLE apflora.beob ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.beob;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.beob;
+DROP POLICY IF EXISTS reader_not_freiwillig ON apflora.beob;
 
 CREATE POLICY reader ON apflora.beob
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND art_id IN (
-      SELECT apart.art_id
-      FROM apflora.apart
-        inner join apflora.ap_user on ap_user.ap_id = apart.ap_id
-      WHERE ap_user.user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_for_art(art_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.beob
+TO apflora_ap_reader
+USING (
+  art_id IN (
+    SELECT apart.art_id
+    FROM apflora.apart
+      inner join apflora.ap_user on ap_user.ap_id = apart.ap_id
+    WHERE ap_user.user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
+
+-- apflora_freiwillig inherits apflora_reader, so the policy above would cover it
+-- too. Volunteers must not read or write beob.
+CREATE POLICY reader_not_freiwillig ON apflora.beob
+AS RESTRICTIVE FOR ALL
+TO apflora_freiwillig
+USING (FALSE);
 
 -- beobprojekt
 -- is used to control what beob are seen in what projekt
@@ -3609,26 +3718,29 @@ COMMENT ON COLUMN apflora.apart.changed_by IS 'Wer hat den Datensatz zuletzt ge�
 ALTER TABLE apflora.apart ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS reader ON apflora.apart;
+DROP POLICY IF EXISTS reader_ap_reader ON apflora.apart;
 
 CREATE POLICY reader ON apflora.apart
-USING (
-  CURRENT_USER IN ('apflora_manager', 'apflora_ap_writer', 'apflora_reader', 'apflora_freiwillig')
-  OR (
-    CURRENT_USER IN ('apflora_ap_reader') 
-    AND ap_id IN (
-      SELECT ap_id
-      FROM apflora.ap_user
-      WHERE user_name = current_user_name()
-    )
-  )
-)
+TO apflora_manager, apflora_ap_writer, apflora_reader, apflora_freiwillig
+USING (TRUE)
 WITH CHECK (
   CURRENT_USER IN ('apflora_manager', 'apflora_freiwillig')
   OR (
-    CURRENT_USER IN ('apflora_ap_writer') 
+    CURRENT_USER IN ('apflora_ap_writer')
     AND apflora.current_user_granted_in_ap(ap_id)
   )
 );
+
+CREATE POLICY reader_ap_reader ON apflora.apart
+TO apflora_ap_reader
+USING (
+  ap_id IN (
+    SELECT ap_id
+    FROM apflora.ap_user
+    WHERE user_name = current_user_name()
+  )
+)
+WITH CHECK (FALSE);
 
 -- ekzaehleinheit
 DROP TABLE IF EXISTS apflora.ekzaehleinheit;

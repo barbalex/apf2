@@ -86,7 +86,7 @@ export const pgrst = async (
     // rejects the request when the backend has not answered in time
     timeoutMs?: number
   } = {},
-): Promise<{ status: number; data: Json }> => {
+): Promise<{ status: number; data: Json; contentRange: string | null }> => {
   const headers: Record<string, string> = {
     accept: 'application/json',
   }
@@ -101,7 +101,9 @@ export const pgrst = async (
     method: options.method ?? 'GET',
     headers,
     body,
-    ...(options.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
+    ...(options.timeoutMs ?
+      { signal: AbortSignal.timeout(options.timeoutMs) }
+    : {}),
   })
   let data: Json = null
   const text = await res.text()
@@ -112,7 +114,12 @@ export const pgrst = async (
       data = text
     }
   }
-  return { status: res.status, data }
+  // with `prefer: count=exact` this carries the total: "0-99/600"
+  return {
+    status: res.status,
+    data,
+    contentRange: res.headers.get('content-range'),
+  }
 }
 
 // ---- db (docker exec psql, for reading state and seeding fixtures) ----
@@ -169,7 +176,11 @@ export const getTestUsers = (): TestUser[] => {
   const byRole: Record<string, TestUser[]> = {}
   for (const u of users) {
     byRole[u.role] ??= []
-    byRole[u.role].push({ name: u.name, role: u.role as AppRole, hasAps: u.has_aps })
+    byRole[u.role].push({
+      name: u.name,
+      role: u.role as AppRole,
+      hasAps: u.has_aps,
+    })
   }
   const result: TestUser[] = []
   for (const role of APP_ROLES) {
@@ -207,7 +218,10 @@ export const getDevPassword = (): string | undefined => {
   if (env) return env
   try {
     const auth = JSON.parse(
-      readFileSync(path.resolve(__dirname, '../playwright/.auth/user.json'), 'utf8'),
+      readFileSync(
+        path.resolve(__dirname, '../playwright/.auth/user.json'),
+        'utf8',
+      ),
     ) as { password?: string }
     return auth.password
   } catch {
