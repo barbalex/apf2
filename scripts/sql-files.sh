@@ -15,6 +15,7 @@ FILES=(
   sql/apflora/migrations/2026-11-19_issue-847-tpopmassn-zieleinheit/01_qk_views.sql
   sql/apflora/migrations/2026-11-19_issue-847-tpopmassn-zieleinheit/02_backfill.sql
   sql/apflora/migrations/2026-11-19_issue-847-tpopmassn-zieleinheit/03_einheit_ergaenzen.sql
+  sql/migration/0067-views-security-invoker-qk.sql
   sql/postgrest/createComputedViews.sql
   sql/postgrest/compileFilter.sql
   sql/postgrest/createQueryRpcs.sql
