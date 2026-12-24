@@ -1,5 +1,6 @@
 import { test, expect, type Route } from '@playwright/test'
 import pkg from '../../package.json' with { type: 'json' }
+import { UNREGISTER_WAIT_MS } from '../../src/modules/dropCachesAndWorker.ts'
 
 test.use({
   baseURL: 'http://localhost:5173',
@@ -86,15 +87,73 @@ test('stalled cache cleanup becomes a retryable error without navigating', async
   const update = page.getByRole('button', { name: 'App aktualisieren' })
   await expect(update).toBeVisible()
   await page.clock.install()
+  const probed = page.waitForResponse((response) =>
+    response.url().includes('_appUpdate='),
+  )
   await update.click()
+  // the real page request must have been answered before the clock jumps:
+  // until then the update is still under its 15s page-request watchdog
+  await probed
+  await page.evaluate(() => undefined)
   await expect(page.getByRole('status')).toContainText('App wird aktualisiert')
+  // the cleanup may legitimately be waiting for a worker download: the
+  // usual watchdog does not cut that short
   await page.clock.fastForward(15_000)
+  await expect(page.getByRole('status')).toContainText('App wird aktualisiert')
+  await page.clock.fastForward(UNREGISTER_WAIT_MS)
   await expect(page.getByRole('alert')).toContainText(
     'Die App konnte nicht aktualisiert werden.',
   )
   await expect(
     page.getByRole('button', { name: 'Erneut versuchen' }),
   ).toBeEnabled()
+})
+
+// Chromium holds back unregister() while a newer worker version is still
+// downloading — the normal state right after a deploy. The update waits for
+// that download (a precache dropped underneath the worker would stay
+// incomplete), so it must get past the 15s watchdog that used to stop it.
+test('waits out an unregistration the browser holds back', async ({ page }) => {
+  await page.addInitScript(() => {
+    const held = Promise.withResolvers<boolean>()
+    Object.defineProperty(window, '__finishUnregister', {
+      value: () => held.resolve(true),
+    })
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: () =>
+          Promise.resolve({ unregister: () => held.promise }),
+      },
+    })
+  })
+  await page.goto('/')
+  const update = page.getByRole('button', { name: 'App aktualisieren' })
+  await expect(update).toBeVisible()
+  await page.clock.install()
+  let navigations = 0
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) navigations++
+  })
+  const probed = page.waitForResponse((response) =>
+    response.url().includes('_appUpdate='),
+  )
+  await update.click()
+  // the real page request must have been answered before the clock jumps
+  await probed
+  await page.evaluate(() => undefined)
+  await expect(page.getByRole('status')).toContainText('App wird aktualisiert')
+
+  await page.clock.fastForward(15_000)
+  await expect(
+    page.getByText('Die App konnte nicht aktualisiert werden.'),
+  ).toHaveCount(0)
+  expect(navigations).toBe(0)
+
+  await page.evaluate(() => {
+    Reflect.get(window, '__finishUnregister')()
+  })
+  await expect.poll(() => navigations).toBe(1)
 })
 
 test('a rejected page fetch preserves the cached app and offers a retry', async ({
@@ -188,3 +247,34 @@ for (const { name, pending } of [
     expect(navigations).toBe(1)
   })
 }
+
+// The progress banner goes up from what the first render read. The effect
+// must act on that same reading: were it to read the handshake again, it
+// could find it gone (another tab finished it in between) and leave the
+// banner up with nothing running.
+test('resumes the update it found at mount even when the handshake vanishes before the effect', async ({
+  page,
+}) => {
+  await page.addInitScript(
+    ({ key, pending }) => {
+      const getItem = Storage.prototype.getItem
+      Storage.prototype.getItem = function (this: Storage, name: string) {
+        if (name !== key) return getItem.call(this, name)
+        // nothing of the component is committed while it renders; its effect
+        // runs once the banner is in the document
+        return document.querySelector('[role="status"]') ? null : pending
+      }
+    },
+    {
+      key: pendingKey,
+      pending: JSON.stringify({ target, attempts: 0, startedAt: Date.now() }),
+    },
+  )
+  await page.goto('/', { waitUntil: 'commit' })
+  let navigations = 0
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) navigations++
+  })
+  // the stale bundle completes the interrupted update
+  await expect.poll(() => navigations).toBe(1)
+})

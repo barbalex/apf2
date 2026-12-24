@@ -102,6 +102,9 @@ export const VersionCheck = () => {
     () => initial.action === 'failed',
   )
   const updateFailedRef = useRef(updateFailed)
+  // the hint to check the connection fits a device that is offline; a
+  // timeout on a connected one must not be blamed on it as well
+  const [offline, setOffline] = useState(false)
   // "später" hides the banner for as long as this bundle runs; the next
   // version starts fresh
   const [dismissed, setDismissed] = useState(
@@ -119,6 +122,7 @@ export const VersionCheck = () => {
     reportUpdateError(error)
     cancelReloadRef.current = null
     updateFailedRef.current = true
+    setOffline(!navigator.onLine)
     setUpdateFailed(true)
     setUpdating(false)
     setDismissed(false)
@@ -155,11 +159,13 @@ export const VersionCheck = () => {
   // finish an update a previous bundle started: either the reload
   // already landed on the target bundle or past it (or the handshake
   // gave up) — only the flag needs dropping — or this bundle is still
-  // stale and the interrupted cleanup is completed before reloading again
+  // stale and the interrupted cleanup is completed before reloading again.
+  // Decided by what the first render saw, like the progress banner: reading
+  // the handshake again here could find it gone (another tab finished it)
+  // and leave the banner up with nothing running
   const resumePendingUpdate = useEffectEvent(() => {
-    const pending = readPendingUpdate()
+    const { pending, action } = initial
     if (!pending) return
-    const action = getPendingUpdateAction({ pending, appVersion })
     if (action === 'none') {
       clearPendingUpdate()
     } else if (action === 'resume') {
@@ -243,7 +249,10 @@ export const VersionCheck = () => {
     >
       <div className={styles.text}>
         {updateFailed ?
-          'Die App konnte nicht aktualisiert werden. Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.'
+          offline ?
+            'Die App konnte nicht aktualisiert werden. Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut.'
+          : 'Die App konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut.'
+
         : `Eine neue Version (${availableVersion}) von apflora ist verfügbar. Die laufende Version (${appVersion}) ist veraltet und kann Fehler verursachen.`
         }
       </div>

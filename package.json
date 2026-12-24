@@ -2,7 +2,7 @@
   "name": "apflora",
   "description": "Aktionspläne für Flora-Projekte",
   "private": true,
-  "version": "1.137.101",
+  "version": "1.137.102",
   "versionDate": "24.12.2026",
   "type": "module",
   "repository": {
