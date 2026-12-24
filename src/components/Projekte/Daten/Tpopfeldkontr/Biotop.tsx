@@ -19,6 +19,7 @@ import type { TpopkontrId, TpopId } from '../../../../models/apflora/index.ts'
 import styles from './Form.module.css'
 import { apiFetch, apiUpdateByVariables } from '../../../../modules/api.ts'
 import { updateFormRowInCaches } from '../../../../modules/updateFormRowInCaches.ts'
+import { fetchLrDelarzeWerte } from '../../../../modules/fetchLrDelarzeWerte.ts'
 
 // shared RadioButtonGroup's props are inferred from an untyped signature
 // (dataSource infers as never, value as null);
@@ -58,9 +59,8 @@ interface BiotopQueryResult {
   } | null
   allAeLrDelarzes?: {
     nodes: {
-      id: string
-      label: string | null
-      einheit: string | null
+      value: string
+      label: string
     }[]
   } | null
 }
@@ -87,16 +87,14 @@ export const Component = () => {
         apiFetch<{ value: number; label: string | null }[]>(
           `/tpopkontr_idbiotuebereinst_werte?order=sort.asc&select=value:code,label:text`,
         ),
-        apiFetch<
-          { id: string; label: string | null; einheit: string | null }[]
-        >(`/ae_lr_delarze?order=label.asc&select=id,label,einheit`),
+        fetchLrDelarzeWerte(),
       ])
       return {
         tpopkontrById: rows?.[0] ?? null,
         allTpopkontrIdbiotuebereinstWertes: {
           nodes: idbiotuebereinstWerte ?? [],
         },
-        allAeLrDelarzes: { nodes: lrDelarzes ?? [] },
+        allAeLrDelarzes: { nodes: lrDelarzes },
       }
     },
     suspense: true,
@@ -151,11 +149,14 @@ export const Component = () => {
     }
   }
 
-  const aeLrWerte = (data?.allAeLrDelarzes?.nodes ?? [])
-    .map(
-      (e) => `${e.label}: ${e.einheit ? e.einheit.replace(/  +/g, ' ') : ''}`,
+  const aeLrWerte = data?.allAeLrDelarzes?.nodes ?? []
+  // without the list (it could not be read) what is stored stays visible
+  const lrDelarzeOptions =
+    aeLrWerte.length ? aeLrWerte : (
+      [row.lrDelarze, row.lrUmgebungDelarze]
+        .filter((value): value is string => !!value)
+        .map((value) => ({ value, label: value }))
     )
-    .map((o) => ({ value: o, label: o }))
 
   return (
     <ErrorBoundary>
@@ -174,7 +175,7 @@ export const Component = () => {
           key={`${tpopkontrId}lrDelarze`}
           name="lrDelarze"
           label="Lebensraum nach Delarze"
-          options={aeLrWerte}
+          options={lrDelarzeOptions}
           value={row.lrDelarze ?? null}
           saveToDb={(event) => void saveToDb(event)}
           error={fieldErrors.lrDelarze ?? ''}
@@ -183,7 +184,7 @@ export const Component = () => {
           key={`${tpopkontrId}lrUmgebungDelarze`}
           name="lrUmgebungDelarze"
           label="Umgebung nach Delarze"
-          options={aeLrWerte}
+          options={lrDelarzeOptions}
           value={row.lrUmgebungDelarze ?? null}
           saveToDb={(event) => void saveToDb(event)}
           error={fieldErrors.lrUmgebungDelarze ?? ''}

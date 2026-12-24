@@ -28,6 +28,7 @@ import {
 } from '../../../../store/index.ts'
 import { apiFetch, rpcCount } from '../../../../modules/api.ts'
 import { ifIsNumericAsNumber } from '../../../../modules/ifIsNumericAsNumber.ts'
+import { fetchLrDelarzeWerte } from '../../../../modules/fetchLrDelarzeWerte.ts'
 import { ErrorBoundary } from '../../../shared/ErrorBoundary.tsx'
 import { Tabs } from './Tabs.tsx'
 import { useSearchParamsState } from '../../../../modules/useSearchParamsState.ts'
@@ -101,9 +102,8 @@ interface TpopfeldkontrFilterQueryResult {
   } | null
   allAeLrDelarzes?: {
     nodes: {
-      id: string
-      label: string | null
-      einheit: string | null
+      value: string
+      label: string
     }[]
   } | null
   allAdresses?: {
@@ -172,11 +172,7 @@ export const TpopfeldkontrFilter = () => {
           >(
             `/tpop_entwicklung_werte?select=value:code,label:text&order=sort.asc`,
           ),
-          apiFetch<
-            NonNullable<
-              TpopfeldkontrFilterQueryResult['allAeLrDelarzes']
-            >['nodes']
-          >(`/ae_lr_delarze?select=id,label,einheit&order=label.asc`),
+          fetchLrDelarzeWerte(),
           apiFetch<
             NonNullable<TpopfeldkontrFilterQueryResult['allAdresses']>['nodes']
           >(`/v_adresse?select=value:id,label:name&order=name.asc`),
@@ -186,7 +182,7 @@ export const TpopfeldkontrFilter = () => {
           nodes: idbiotuebereinstWertes ?? [],
         },
         allTpopEntwicklungWertes: { nodes: entwicklungWertes ?? [] },
-        allAeLrDelarzes: { nodes: lrDelarzes ?? [] },
+        allAeLrDelarzes: { nodes: lrDelarzes },
         allAdresses: { nodes: adresses ?? [] },
       } as TpopfeldkontrFilterQueryResult
     },
@@ -222,11 +218,7 @@ export const TpopfeldkontrFilter = () => {
       index: activeTab,
     })
 
-  const aeLrWerte = (data?.allAeLrDelarzes?.nodes ?? [])
-    .map(
-      (e) => `${e.label}: ${e.einheit ? e.einheit.replace(/  +/g, ' ') : ''}`,
-    )
-    .map((o) => ({ value: o, label: o }))
+  const aeLrWerte = data?.allAeLrDelarzes?.nodes ?? []
 
   const navApFilterComment =
     apFilter ?

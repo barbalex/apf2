@@ -17,6 +17,7 @@ FILES=(
   sql/apflora/migrations/2026-11-19_issue-847-tpopmassn-zieleinheit/03_einheit_ergaenzen.sql
   sql/migration/0067-views-security-invoker-qk.sql
   sql/migration/0068-rls-read-policies-per-role.sql
+  sql/migration/0069-ae-lr-delarze-local.sql
   sql/postgrest/createComputedViews.sql
   sql/postgrest/compileFilter.sql
   sql/postgrest/createQueryRpcs.sql

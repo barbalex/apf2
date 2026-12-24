@@ -60,13 +60,6 @@ interface TpopfeldkontrQueryResult {
       label: string | null
     }[]
   } | null
-  allAeLrDelarzes?: {
-    nodes: {
-      id: string
-      label: string | null
-      einheit: string | null
-    }[]
-  } | null
   allAdresses?: {
     nodes: {
       value: AdresseId
@@ -78,36 +71,31 @@ interface TpopfeldkontrQueryResult {
 export const tpopfeldkontrQueryOptions = (id: string | undefined) => ({
   queryKey: ['tpopfeldkontr', id],
   queryFn: async () => {
-    const [
-      rows,
-      idbiotuebereinstWerte,
-      entwicklungWerte,
-      lrDelarzes,
-      adresses,
-    ] = await Promise.all([
-      apiFetch<NonNullable<TpopfeldkontrQueryResult['tpopkontrById']>[]>(
-        `/v_tpopkontr?id=eq.${id}&select=${tpopfeldkontrSelect}`,
-      ),
-      apiFetch(
-        `/tpopkontr_idbiotuebereinst_werte?order=sort.asc&select=value:code,label:text`,
-      ),
-      apiFetch<
-        NonNullable<
-          TpopfeldkontrQueryResult['allTpopEntwicklungWertes']
-        >['nodes']
-      >(`/tpop_entwicklung_werte?order=sort.asc&select=value:code,label:text`),
-      apiFetch(`/ae_lr_delarze?order=label.asc&select=id,label,einheit`),
-      apiFetch<NonNullable<TpopfeldkontrQueryResult['allAdresses']>['nodes']>(
-        `/adresse?order=name.asc&select=value:id,label:name`,
-      ),
-    ])
+    const [rows, idbiotuebereinstWerte, entwicklungWerte, adresses] =
+      await Promise.all([
+        apiFetch<NonNullable<TpopfeldkontrQueryResult['tpopkontrById']>[]>(
+          `/v_tpopkontr?id=eq.${id}&select=${tpopfeldkontrSelect}`,
+        ),
+        apiFetch(
+          `/tpopkontr_idbiotuebereinst_werte?order=sort.asc&select=value:code,label:text`,
+        ),
+        apiFetch<
+          NonNullable<
+            TpopfeldkontrQueryResult['allTpopEntwicklungWertes']
+          >['nodes']
+        >(
+          `/tpop_entwicklung_werte?order=sort.asc&select=value:code,label:text`,
+        ),
+        apiFetch<NonNullable<TpopfeldkontrQueryResult['allAdresses']>['nodes']>(
+          `/adresse?order=name.asc&select=value:id,label:name`,
+        ),
+      ])
     return {
       tpopkontrById: rows?.[0] ?? null,
       allTpopkontrIdbiotuebereinstWertes: {
         nodes: idbiotuebereinstWerte ?? [],
       },
       allTpopEntwicklungWertes: { nodes: entwicklungWerte ?? [] },
-      allAeLrDelarzes: { nodes: lrDelarzes ?? [] },
       allAdresses: { nodes: adresses ?? [] },
     }
   },
