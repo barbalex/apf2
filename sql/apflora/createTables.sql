@@ -584,7 +584,16 @@ CREATE POLICY reader ON apflora.ae_taxonomies
 USING (TRUE)
 WITH CHECK (CURRENT_USER = 'apflora_manager');
 
--- to update data run:
+-- to update the data: ae.v_apflora_taxonomies on the ae database
+-- (api.arteigenschaften.ch) is not reachable as a foreign table any more
+-- (sql/migration/0069-ae-lr-delarze-local.sql took ae_taxonomies_download
+-- away). Export the view and load it through a temporary table of that name:
+--   ssh root@172.105.79.66 'docker exec ae_db psql -U postgres -d ae -c "\copy (select taxonomie_id, taxonomie_name, id, taxid, taxid_intern, familie, artname, artwert from ae.v_apflora_taxonomies) to stdout with csv header"' > ae_taxonomies.csv
+--   CREATE TEMP TABLE ae_taxonomies_download (
+--     taxonomie_id uuid, taxonomie_name text, id uuid, taxid integer,
+--     taxid_intern integer, familie text, artname text, artwert integer);
+--   \copy ae_taxonomies_download from 'ae_taxonomies.csv' with (format csv, header)
+-- then:
 -- INSERT INTO apflora.ae_taxonomies (taxonomie_id, taxonomie_name, id, taxid, taxid_intern, familie, artname, tax_art_name, artwert)
 -- SELECT
 --   taxonomie_id,
@@ -603,7 +612,7 @@ WITH CHECK (CURRENT_USER = 'apflora_manager');
 --   END AS tax_art_name,
 --   artwert
 -- FROM
---   apflora.ae_taxonomies_download
+--   ae_taxonomies_download
 -- ON CONFLICT ON CONSTRAINT ae_taxonomies_pkey
 --   DO UPDATE SET
 --     taxonomie_id = excluded.taxonomie_id,
@@ -614,6 +623,21 @@ WITH CHECK (CURRENT_USER = 'apflora_manager');
 --     artname = excluded.artname,
 --     tax_art_name = excluded.tax_art_name,
 --     artwert = excluded.artwert;
+
+-- the Delarze list ("Lebensraum nach Delarze" on a Kontrolle): a copy of a
+-- taxonomy of arteigenschaften.ch. It was a foreign table there until the ae
+-- database port was closed (#851). The data and the grants come from
+-- sql/migration/0069-ae-lr-delarze-local.sql, which also refreshes the data.
+-- Open data: no RLS.
+DROP TABLE IF EXISTS apflora.ae_lr_delarze;
+
+CREATE TABLE apflora.ae_lr_delarze (
+  id uuid PRIMARY KEY,
+  name text,
+  label text,
+  einheit text
+);
+
 --
 -- beob can collect beob of any provenience by following this convention:
 -- - fields that are used in apflora.ch are appended as regular fields, that is:
