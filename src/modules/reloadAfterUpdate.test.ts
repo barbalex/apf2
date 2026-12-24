@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { dropCachesAndWorker } from './dropCachesAndWorker.ts'
+import {
+  UNREGISTER_WAIT_MS,
+  dropCachesAndWorker,
+} from './dropCachesAndWorker.ts'
 import { isAppUpdateRunning, reloadAfterUpdate } from './reloadAfterUpdate.ts'
 
-vi.mock('./dropCachesAndWorker.ts', () => ({
+vi.mock('./dropCachesAndWorker.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./dropCachesAndWorker.ts')>()),
   dropCachesAndWorker: vi.fn(),
 }))
 
@@ -56,14 +60,17 @@ describe('reloadAfterUpdate', () => {
     expect(reload).toHaveBeenCalledTimes(2)
   })
 
-  it('times out stalled cleanup and never reloads when it eventually resolves', async () => {
+  it('lets the cleanup take the time a held-back unregistration needs, then times out', async () => {
     const pending = Promise.withResolvers<void>()
     cleanup.mockReturnValue(pending.promise)
     cancel = reloadAfterUpdate({ beforeReload, onError })
 
     await vi.advanceTimersByTimeAsync(15_000)
+    expect(onError).not.toHaveBeenCalled()
+    expect(isAppUpdateRunning()).toBe(true)
+    await vi.advanceTimersByTimeAsync(UNREGISTER_WAIT_MS)
     expect(onError).toHaveBeenCalledWith(
-      new Error('App update: preparation timed out'),
+      new Error('App update: timed out while removing the worker and caches'),
     )
     expect(cleanup.mock.calls[0]?.[0]?.aborted).toBe(true)
     expect(isAppUpdateRunning()).toBe(false)
@@ -71,6 +78,19 @@ describe('reloadAfterUpdate', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(reload).not.toHaveBeenCalled()
     expect(onError).toHaveBeenCalledTimes(1)
+  })
+
+  it('names a page request that never answers and keeps the cached app', async () => {
+    fetchPage.mockReturnValue(Promise.withResolvers<Response>().promise)
+    cancel = reloadAfterUpdate({ beforeReload, onError })
+
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      new Error('App update: timed out while requesting the page'),
+    )
+    expect(cleanup).not.toHaveBeenCalled()
+    expect(reload).not.toHaveBeenCalled()
+    expect(isAppUpdateRunning()).toBe(false)
   })
 
   it('keeps the offline cache and reports a rejected page fetch instead of navigating', async () => {

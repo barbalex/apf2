@@ -1,4 +1,7 @@
-import { dropCachesAndWorker } from './dropCachesAndWorker.ts'
+import {
+  UNREGISTER_WAIT_MS,
+  dropCachesAndWorker,
+} from './dropCachesAndWorker.ts'
 
 const WAIT_MS = 15_000
 let updateRunning = false
@@ -14,7 +17,9 @@ export const reloadAfterUpdate = ({
 }) => {
   const controller = new AbortController()
   updateRunning = true
-  let timer: ReturnType<typeof setTimeout>
+  let timer: ReturnType<typeof setTimeout> | undefined
+  // what the watchdog interrupts is what the reported error names
+  let step = 'requesting the page'
 
   const cancel = () => {
     if (controller.signal.aborted) return
@@ -27,6 +32,13 @@ export const reloadAfterUpdate = ({
     cancel()
     onError(error)
   }
+  const watchdog = (ms: number) => {
+    clearTimeout(timer)
+    timer = setTimeout(
+      () => fail(new Error(`App update: timed out while ${step}`)),
+      ms,
+    )
+  }
   const reload = () => {
     if (controller.signal.aborted) return
     try {
@@ -37,10 +49,7 @@ export const reloadAfterUpdate = ({
     }
   }
 
-  timer = setTimeout(
-    () => fail(new Error('App update: preparation timed out')),
-    WAIT_MS,
-  )
+  watchdog(WAIT_MS)
   // A normal fetch of "/" can hit the worker's precache even with
   // cache: 'no-store'. An unrecognised query forces a network check
   // before removing the offline copy or attempting a navigation.
@@ -51,6 +60,9 @@ export const reloadAfterUpdate = ({
       if (!response.ok) {
         throw new Error(`App update: page request failed (${response.status})`)
       }
+      step = 'removing the worker and caches'
+      // the browser may first be downloading a newer worker
+      watchdog(UNREGISTER_WAIT_MS + WAIT_MS)
       await dropCachesAndWorker(controller.signal)
     })
     .then(() => {

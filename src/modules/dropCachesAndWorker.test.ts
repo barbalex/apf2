@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { dropCachesAndWorker } from './dropCachesAndWorker.ts'
+import {
+  UNREGISTER_WAIT_MS,
+  dropCachesAndWorker,
+} from './dropCachesAndWorker.ts'
 
 const unregister = vi.fn()
 const keys = vi.fn()
 const deleteCache = vi.fn()
 
 beforeEach(() => {
+  vi.useFakeTimers()
   unregister.mockReset().mockResolvedValue(true)
   keys.mockReset().mockResolvedValue(['precache'])
   deleteCache.mockReset().mockResolvedValue(true)
@@ -19,20 +23,43 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
 describe('dropCachesAndWorker', () => {
-  it('leaves caches intact until unregistration completes', async () => {
+  it('drops the caches only once unregistration completed, however long it takes', async () => {
     const pending = Promise.withResolvers<boolean>()
     unregister.mockReturnValue(pending.promise)
     const work = dropCachesAndWorker()
-    await Promise.resolve()
+    await vi.advanceTimersByTimeAsync(30_000)
     expect(unregister).toHaveBeenCalledOnce()
-    expect(keys).not.toHaveBeenCalled()
     expect(deleteCache).not.toHaveBeenCalled()
     pending.resolve(true)
     await work
+    expect(deleteCache).toHaveBeenCalledExactlyOnceWith('precache')
+  })
+
+  it('stops waiting for a held-back unregistration at the bound', async () => {
+    unregister.mockReturnValue(Promise.withResolvers<boolean>().promise)
+    const work = dropCachesAndWorker()
+    await vi.advanceTimersByTimeAsync(UNREGISTER_WAIT_MS - 1)
+    expect(deleteCache).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await work
+    expect(deleteCache).toHaveBeenCalledExactlyOnceWith('precache')
+  })
+
+  it('keeps a failure that arrives after it stopped waiting handled', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const pending = Promise.withResolvers<boolean>()
+    unregister.mockReturnValue(pending.promise)
+    const work = dropCachesAndWorker()
+    await vi.advanceTimersByTimeAsync(UNREGISTER_WAIT_MS)
+    await work
+    pending.reject(new Error('unregister failed late'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(console.warn).toHaveBeenCalledOnce()
     expect(deleteCache).toHaveBeenCalledExactlyOnceWith('precache')
   })
 
@@ -43,15 +70,14 @@ describe('dropCachesAndWorker', () => {
     expect(deleteCache).not.toHaveBeenCalled()
   })
 
-  it('does not delete caches after a timed-out unregistration eventually finishes', async () => {
-    const pending = Promise.withResolvers<boolean>()
-    unregister.mockReturnValue(pending.promise)
+  it('stops waiting when aborted and deletes no caches afterwards', async () => {
+    unregister.mockReturnValue(Promise.withResolvers<boolean>().promise)
     const controller = new AbortController()
     const work = dropCachesAndWorker(controller.signal)
-    await Promise.resolve()
+    await vi.advanceTimersByTimeAsync(0)
     controller.abort()
-    pending.resolve(true)
     await expect(work).rejects.toThrow('aborted')
+    await vi.advanceTimersByTimeAsync(UNREGISTER_WAIT_MS)
     expect(deleteCache).not.toHaveBeenCalled()
   })
 })
