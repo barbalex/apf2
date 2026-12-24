@@ -103,7 +103,7 @@ The "second tree" (`tree2`) is an in-app pane: the app's `/Daten` route tree ren
 - [src/components/Ekf/](src/components/Ekf/) — "Erfolgs-Kontrollen Freiwillige" volunteer mode.
 - [src/components/EkPlan/](src/components/EkPlan/) — success-control planning.
 - [src/components/Print/](src/components/Print/) — printable reports (serverless; print state via `isPrintAtom`).
-- [src/modules/](src/modules/) — hooks (`use*NavData.ts` fetch nav data per node type) and pure helpers (coordinate conversions, exports CSV/KML/XLSX, gql-shaped jsonb filter builders consumed by the `query_*` RPCs, `historize`).
+- [src/modules/](src/modules/) — hooks (`use*NavData.ts` fetch nav data per node type) and pure helpers (coordinate conversions, exports CSV/KML/XLSX, gql-shaped jsonb filter builders consumed by the `query_*` RPCs, `historize`). The hooks are loaded by name (tree children, bookmarks) through [src/modules/fetcherModules.ts](src/modules/fetcherModules.ts), an `import.meta.glob` on `use*NavData.ts`. Don't go back to a templated `import(\`…/${name}.ts\`)`: it offers every file in the directory to the bundler, tests included — the contract test alone shipped the TypeScript compiler (3.4 MB) into the offline copy.
 - [src/models/](src/models/) — per-table TS types, grouped by DB schema (`apflora`, `auth`, `public`, `request`).
 - [sql/](sql/) — the DB: [sql/apflora/createTables.sql](sql/apflora/createTables.sql), views/triggers/functions, [sql/migration/](sql/migration/) (numbered one-offs), [sql/auth/](sql/auth/) (JWT + login). PostgREST exposes the `apflora` schema; views (`v_…`/`VQ…`) become queryable tables/functions.
 

@@ -1,7 +1,14 @@
 import { useState, useEffect } from 'react'
 import type { UIMatch } from 'react-router'
 
+import { loadFetcherModule } from '../../../modules/fetcherModules.ts'
+
 import { Fetcher } from './Fetcher.tsx'
+
+type BookmarkFetchers = Record<
+  string,
+  (params: Record<string, string | undefined>) => unknown
+>
 
 // pass on TransitionGroup's props
 export const FetcherImporter = ({
@@ -11,10 +18,9 @@ export const FetcherImporter = ({
   match: UIMatch
   [key: string]: unknown
 }) => {
-  const [fetcherModule, setFetcherModule] = useState<Record<
-    string,
-    (params: Record<string, string | undefined>) => unknown
-  > | null>(null)
+  const [fetcherModule, setFetcherModule] = useState<BookmarkFetchers | null>(
+    null,
+  )
 
   const fetcherName = (
     match.handle as { bookmarkFetcherName?: string } | undefined
@@ -24,14 +30,7 @@ export const FetcherImporter = ({
     if (fetcherModule || !fetcherName) return
 
     // return the module, not the hook as that would already be called
-    void import(`../../../modules/${fetcherName}.ts`).then((module) =>
-      setFetcherModule(
-        module as Record<
-          string,
-          (params: Record<string, string | undefined>) => unknown
-        >,
-      ),
-    )
+    void loadFetcherModule<BookmarkFetchers>(fetcherName).then(setFetcherModule)
   }, [fetcherName, fetcherModule])
 
   if (!fetcherModule || !fetcherName) return null

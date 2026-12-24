@@ -1,0 +1,1 @@
+Ab Version 1.137.103: Die App lädt nach einem Deploy weniger Daten in den Hintergrund: die für den Offline-Betrieb gespeicherte Kopie ist um rund ein Drittel kleiner (von 11.7 auf 7.7 MB). Bisher wurden dafür auch Testdateien mit ausgeliefert, darunter eine mit dem TypeScript-Compiler.
