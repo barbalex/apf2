@@ -6,6 +6,7 @@ import { useRef } from 'react'
 import { useSetAtom } from 'jotai'
 import { isEqual } from 'es-toolkit'
 
+import { loadFetcherModule } from '../../../../modules/fetcherModules.ts'
 import { setTreeChildrenMenusAtom } from './virtualTreeAtoms.ts'
 import type { TreeMenu, FetcherModule } from './types.ts'
 
@@ -58,12 +59,12 @@ export const ChildLoader = ({ menu }: ChildLoaderProps) => {
   const [fetcherModule, setFetcherModule] = useState<FetcherModule | null>(null)
 
   useEffect(() => {
+    if (!fetcherName) return
+
     // return the module, not the hook as that would already be called
-    void import(`../../../../modules/${fetcherName}.ts`).then(
-      (module: FetcherModule) => {
-        setFetcherModule(module)
-      },
-    )
+    void loadFetcherModule<FetcherModule>(fetcherName).then((module) => {
+      setFetcherModule(module)
+    })
   }, [fetcherName])
 
   if (!fetcherModule) return null

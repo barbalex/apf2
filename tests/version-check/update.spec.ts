@@ -257,12 +257,16 @@ test('resumes the update it found at mount even when the handshake vanishes befo
 }) => {
   await page.addInitScript(
     ({ key, pending }) => {
+      localStorage.setItem(key, pending)
       const getItem = Storage.prototype.getItem
+      let vanished = false
       Storage.prototype.getItem = function (this: Storage, name: string) {
         if (name !== key) return getItem.call(this, name)
-        // nothing of the component is committed while it renders; its effect
-        // runs once the banner is in the document
-        return document.querySelector('[role="status"]') ? null : pending
+        // once the banner is in the document the component has committed and
+        // its effect reads: the handshake is gone from then on (React's dev
+        // StrictMode runs the effect twice)
+        if (!vanished) vanished = !!document.querySelector('[role="status"]')
+        return vanished ? null : getItem.call(this, name)
       }
     },
     {
@@ -270,11 +274,10 @@ test('resumes the update it found at mount even when the handshake vanishes befo
       pending: JSON.stringify({ target, attempts: 0, startedAt: Date.now() }),
     },
   )
-  await page.goto('/', { waitUntil: 'commit' })
-  let navigations = 0
-  page.on('request', (request) => {
-    if (request.isNavigationRequest()) navigations++
-  })
-  // the stale bundle completes the interrupted update
-  await expect.poll(() => navigations).toBe(1)
+  // the resumed update shows as its page request — which is made to fail
+  await page.route('**/*_appUpdate=*', (route) => route.abort('failed'))
+  await page.goto('/')
+  await expect(
+    page.getByText('Die App konnte nicht aktualisiert werden.'),
+  ).toBeVisible()
 })
