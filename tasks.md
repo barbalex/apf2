@@ -3,6 +3,8 @@
 
 ---
 
+The many 404s in the access log are not from the app. Nearly all are an Uptime Kuma instance at 77.74.83.252 requesting /graphql, which does not exist on the api host, every 30 seconds. If it is yours, point it at /postgrest/ instead
+
 ---
 
 lets try implementing react-leaflet beta 1: https://github.com/PaulLeCam/react-leaflet/releases/tag/v6.0.0-beta.1. Does everything on the map still work? Do we need tests to verify that as far as possible and sensible? Maybe we should implement the tests before
