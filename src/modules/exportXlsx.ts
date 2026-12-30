@@ -20,7 +20,7 @@ export const exportXlsx = async ({
   const { getXlsxBuffer } = await import('./getXlsxBuffer.ts')
   let buffer: ArrayBuffer | undefined
   try {
-    buffer = (await getXlsxBuffer({ data })) ?? undefined
+    buffer = await getXlsxBuffer({ data })
   } catch (error) {
     return addNotification({
       message: (error as Error).message,
@@ -29,9 +29,12 @@ export const exportXlsx = async ({
       },
     })
   }
+  // getXlsxBuffer reports a failed build itself and returns nothing.
+  // That must not end in an empty .xlsx the user cannot open
+  if (!buffer) return
   const file = `${fileName}_${format(new Date(), 'yyyy-MM-dd_HH-mm-ss')}`
   fileSaver.saveAs(
-    new Blob([buffer ?? ''], { type: 'application/octet-stream' }),
+    new Blob([buffer], { type: 'application/octet-stream' }),
     `${file}.xlsx`,
   )
 }

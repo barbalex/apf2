@@ -258,13 +258,15 @@ which is why every container's stdout log is capped in
 
 The urls contain what clients filter for (a username in
 `/postgrest/user?name=eq.…`), so treat the log like the database: it stays
-on the VM, root only (mode 600).
+on the VM, root only (mode 600). Rotated files are named
+`access-<timestamp>-size.log.gz`, so a glob has to be `access*.gz` —
+`access.log*.gz` silently skips all of them.
 
 Summary from the notebook — requests per status, noisiest client ips,
 login attempts per ip (a refused login answers 403):
 
 ```bash
-ssh root@api.apflora.ch "docker exec apf_caddy sh -c 'zcat /var/log/caddy/access.log*.gz 2>/dev/null; cat /var/log/caddy/access.log'" | python3 -c '
+ssh root@api.apflora.ch "docker exec apf_caddy sh -c 'zcat /var/log/caddy/access*.gz 2>/dev/null; cat /var/log/caddy/access.log'" | python3 -c '
 import sys, json, collections
 status, ips, logins = collections.Counter(), collections.Counter(), collections.Counter()
 for line in sys.stdin:
