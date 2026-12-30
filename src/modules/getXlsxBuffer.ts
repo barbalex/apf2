@@ -59,12 +59,14 @@ export const getXlsxBuffer = async ({
     buffer = await blob.arrayBuffer()
   } catch (error) {
     console.log(error)
-    return addNotification({
+    addNotification({
       message: (error as Error).message,
       options: {
         variant: 'error',
       },
     })
+    // nothing was built — exportXlsx saves nothing then
+    return undefined
   }
 
   return buffer
